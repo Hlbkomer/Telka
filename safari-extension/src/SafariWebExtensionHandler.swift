@@ -23,8 +23,22 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         }
 
         guard let message = rawMessage as? [String: Any],
-              let _ = message["action"] as? String else {
+              let action = message["action"] as? String else {
             reply(["ok": false, "error": "Missing action"], context: context)
+            return
+        }
+
+        if action == "state" {
+            pingHost { [weak self] alive in
+                guard let self = self else { return }
+                if !alive {
+                    self.reply(["ok": true, "active": false], context: context)
+                    return
+                }
+                self.forwardToHost(message: message) { result in
+                    self.reply(result, context: context)
+                }
+            }
             return
         }
 

@@ -17,10 +17,12 @@
 
     <div class="actions">
       <button id="main-btn" type="button" class="btn primary">Stop TV</button>
+      <button id="secondary-btn" type="button" class="btn primary" hidden>Play this tab instead</button>
     </div>
 
     <div id="extras" class="extras" hidden>
-      <button id="compat-btn" type="button" class="link-btn">Not playing? Try direct TV player</button>
+      <button id="compat-btn" type="button" class="link-btn" hidden>Not playing? Try direct TV player</button>
+      <button id="stop-link-btn" type="button" class="link-btn danger-link" hidden>Stop what's playing on TV</button>
       <div id="alt-wrap" class="alt-wrap" hidden>
         <p class="alt-label">Other streams on this page:</p>
         <div id="alt-list" class="alt-list"></div>

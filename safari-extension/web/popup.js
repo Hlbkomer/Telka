@@ -5,8 +5,10 @@ const stateEl = document.getElementById("state");
 const titleEl = document.getElementById("title");
 const hintEl = document.getElementById("hint");
 const mainBtn = document.getElementById("main-btn");
+const secondaryBtn = document.getElementById("secondary-btn");
 const extrasEl = document.getElementById("extras");
 const compatBtn = document.getElementById("compat-btn");
+const stopLinkBtn = document.getElementById("stop-link-btn");
 const altWrapEl = document.getElementById("alt-wrap");
 const altListEl = document.getElementById("alt-list");
 
@@ -154,11 +156,35 @@ function renderAlternates() {
   });
 }
 
+function updateExtrasVisibility() {
+  extrasEl.hidden = compatBtn.hidden && stopLinkBtn.hidden && altWrapEl.hidden;
+}
+
+async function stopTvPlayback() {
+  mainBtn.disabled = true;
+  secondaryBtn.hidden = true;
+  stopLinkBtn.hidden = true;
+  try {
+    await sendNative({ action: "stop" });
+    mode = "retry";
+    compatBtn.hidden = true;
+    altWrapEl.hidden = true;
+    updateExtrasVisibility();
+    setUi("", "Stopped TV", activeTabTitle, "", detectedStreams.length ? "Play on TV" : "Retry", "primary");
+  } catch (err) {
+    setUi("err", "Stop failed", activeTabTitle, err.message || String(err), "Retry", "primary");
+  }
+}
+
 async function playStream(item, useRelay) {
   currentStream = item;
   mode = "sending";
-  extrasEl.hidden = true;
-  setUi("", "Sending to TV...", activeTabTitle || item.url, useRelay ? "" : "Trying direct TV player...", "Sending...", "primary");
+  secondaryBtn.hidden = true;
+  compatBtn.hidden = true;
+  stopLinkBtn.hidden = true;
+  altWrapEl.hidden = true;
+  updateExtrasVisibility();
+  setUi("", "Sending to TV...", item.title || activeTabTitle || item.url, useRelay ? "" : "Trying direct TV player...", "Sending...", "primary");
   mainBtn.disabled = true;
 
   const isYt = item.type === "youtube" || Boolean(parseYoutubeUrl(item.url));
@@ -172,7 +198,7 @@ async function playStream(item, useRelay) {
     const res = await sendNative({
       action: "cast",
       url: item.url,
-      title: activeTabTitle || "Safari Stream",
+      title: item.title || activeTabTitle || "Safari Stream",
       referer: item.referer || activeTabUrl || "",
       engine: engine,
       relay: !isYt && useRelay
@@ -191,56 +217,65 @@ async function playStream(item, useRelay) {
     );
     compatBtn.hidden = isYt || !useRelay;
     renderAlternates();
-    extrasEl.hidden = compatBtn.hidden && altWrapEl.hidden;
+    updateExtrasVisibility();
   } catch (err) {
     mode = "retry";
     setUi("err", "Failed to send", activeTabTitle, err.message || String(err), "Try Again", "primary");
   }
 }
 
+async function scanActiveTab() {
+  const tabs = await browser.tabs.query({ active: true, currentWindow: true });
+  const tab = tabs && tabs[0];
+  if (!tab || !tab.id) {
+    throw new Error("No active Safari tab");
+  }
+
+  activeTabUrl = tab.url || "";
+  activeTabTitle = (tab.title || "").replace(/\s*[-|–]\s*YouTube$/i, "").trim();
+
+  const collected = [];
+  const seen = new Set();
+
+  if (parseYoutubeUrl(activeTabUrl)) {
+    seen.add(activeTabUrl);
+    collected.push({ url: activeTabUrl, type: "youtube", source: "video", referer: activeTabUrl });
+  }
+
+  if (/^https?:\/\//i.test(activeTabUrl)) {
+    try {
+      const results = await browser.scripting.executeScript({
+        target: { tabId: tab.id, allFrames: true },
+        func: collectFrameStreams
+      });
+      for (const r of results || []) {
+        for (const item of (r && r.result) || []) {
+          if (!seen.has(item.url)) {
+            seen.add(item.url);
+            collected.push(item);
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  collected.sort(function (a, b) { return scoreStream(b) - scoreStream(a); });
+  detectedStreams = collected;
+  return detectedStreams;
+}
+
 async function scanAndPlay() {
   mode = "scanning";
-  extrasEl.hidden = true;
+  secondaryBtn.hidden = true;
+  compatBtn.hidden = true;
+  stopLinkBtn.hidden = true;
+  altWrapEl.hidden = true;
+  updateExtrasVisibility();
   setUi("", "Finding stream...", "", "", "Scanning...", "primary");
   mainBtn.disabled = true;
 
   try {
-    const tabs = await browser.tabs.query({ active: true, currentWindow: true });
-    const tab = tabs && tabs[0];
-    if (!tab || !tab.id) {
-      throw new Error("No active Safari tab");
-    }
-
-    activeTabUrl = tab.url || "";
-    activeTabTitle = (tab.title || "").replace(/\s*[-|–]\s*YouTube$/i, "").trim();
-
-    const collected = [];
-    const seen = new Set();
-
-    if (parseYoutubeUrl(activeTabUrl)) {
-      seen.add(activeTabUrl);
-      collected.push({ url: activeTabUrl, type: "youtube", source: "video", referer: activeTabUrl });
-    }
-
-    if (/^https?:\/\//i.test(activeTabUrl)) {
-      try {
-        const results = await browser.scripting.executeScript({
-          target: { tabId: tab.id, allFrames: true },
-          func: collectFrameStreams
-        });
-        for (const r of results || []) {
-          for (const item of (r && r.result) || []) {
-            if (!seen.has(item.url)) {
-              seen.add(item.url);
-              collected.push(item);
-            }
-          }
-        }
-      } catch (e) {}
-    }
-
-    collected.sort(function (a, b) { return scoreStream(b) - scoreStream(a); });
-    detectedStreams = collected;
+    await scanActiveTab();
 
     if (!detectedStreams.length) {
       mode = "retry";
@@ -252,6 +287,8 @@ async function scanAndPlay() {
         "Retry",
         "primary"
       );
+      stopLinkBtn.hidden = false;
+      updateExtrasVisibility();
       return;
     }
 
@@ -259,23 +296,73 @@ async function scanAndPlay() {
   } catch (err) {
     mode = "retry";
     setUi("err", "Scan failed", activeTabTitle, err.message || String(err), "Retry", "primary");
+    stopLinkBtn.hidden = false;
+    updateExtrasVisibility();
   }
 }
 
-mainBtn.addEventListener("click", async function () {
-  if (mode === "playing") {
-    mainBtn.disabled = true;
-    try {
-      await sendNative({ action: "stop" });
-      mode = "retry";
-      extrasEl.hidden = true;
-      setUi("", "Stopped TV", activeTabTitle, "", "Play Again", "primary");
-    } catch (err) {
-      setUi("err", "Stop failed", activeTabTitle, err.message || String(err), "Retry", "primary");
+async function initPopup() {
+  mode = "scanning";
+  secondaryBtn.hidden = true;
+  compatBtn.hidden = true;
+  stopLinkBtn.hidden = true;
+  altWrapEl.hidden = true;
+  updateExtrasVisibility();
+  setUi("", "Checking TV...", "", "", "Checking...", "primary");
+  mainBtn.disabled = true;
+
+  try {
+    const st = await sendNative({ action: "state" });
+    if (st && st.active) {
+      const playingUrl = st.originalUrl || "";
+      const isYt = Boolean(parseYoutubeUrl(playingUrl));
+      currentStream = playingUrl ? {
+        url: playingUrl,
+        title: st.title || "",
+        type: isYt ? "youtube" : (st.engine === "dash" ? "dash" : "hls"),
+        referer: st.referer || ""
+      } : null;
+      mode = "playing";
+      setUi(
+        "ok",
+        "Playing on TV",
+        st.title || "Stream",
+        "",
+        "Stop TV",
+        "danger"
+      );
+      compatBtn.hidden = isYt || !st.relay || !currentStream;
+      updateExtrasVisibility();
+
+      try {
+        await scanActiveTab();
+        const sameTab = Boolean(st.referer && activeTabUrl && activeTabUrl === st.referer);
+        if (detectedStreams.length && (!playingUrl || detectedStreams[0].url !== playingUrl) && !sameTab) {
+          secondaryBtn.textContent = "Play this tab instead";
+          secondaryBtn.hidden = false;
+        }
+        renderAlternates();
+        updateExtrasVisibility();
+      } catch (e) {}
+      return;
     }
+  } catch (e) {}
+
+  await scanAndPlay();
+}
+
+mainBtn.addEventListener("click", function () {
+  if (mode === "playing") {
+    stopTvPlayback();
     return;
   }
   scanAndPlay();
+});
+
+secondaryBtn.addEventListener("click", function () {
+  if (detectedStreams.length) {
+    playStream(detectedStreams[0], true);
+  }
 });
 
 compatBtn.addEventListener("click", function () {
@@ -284,4 +371,8 @@ compatBtn.addEventListener("click", function () {
   }
 });
 
-scanAndPlay();
+stopLinkBtn.addEventListener("click", function () {
+  stopTvPlayback();
+});
+
+initPopup();

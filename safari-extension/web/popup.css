@@ -70,6 +70,9 @@ body {
 
 .actions {
   margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .btn {
@@ -118,6 +121,10 @@ body {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.link-btn.danger-link {
+  color: var(--danger);
 }
 
 .alt-wrap {

@@ -30,6 +30,7 @@ final class CastBridgeServer: @unchecked Sendable {
     private var currentCommand: [String: Any]?
     private var currentCommandIsRelayed: Bool = false
     private var currentCommandCreatedAt: TimeInterval = 0
+    private var lastProxyAt: TimeInterval = 0
     private var tvLastSeenAt: TimeInterval = 0
     private var relayTokens: [String: RelayConfig] = [:]
     private var relayOrder: [String] = []
@@ -197,6 +198,8 @@ final class CastBridgeServer: @unchecked Sendable {
             return
         }
         switch action {
+        case "state":
+            getPlaybackState(completion: completion)
         case "status":
             checkTvStatus(completion: completion)
         case "launch":
@@ -283,6 +286,7 @@ final class CastBridgeServer: @unchecked Sendable {
             ]
             self.currentCommandIsRelayed = useRelay
             self.currentCommandCreatedAt = Date().timeIntervalSince1970
+            self.lastProxyAt = 0
             self.scheduleIdleShutdownLocked(seconds: useRelay ? 120 : 60)
 
             let tvRecentlyPolled = (Date().timeIntervalSince1970 - self.tvLastSeenAt) < 7
@@ -306,8 +310,39 @@ final class CastBridgeServer: @unchecked Sendable {
             ]
             self.currentCommandIsRelayed = false
             self.currentCommandCreatedAt = Date().timeIntervalSince1970
+            self.lastProxyAt = 0
             self.scheduleIdleShutdownLocked(seconds: 15)
             completion(["ok": true])
+        }
+    }
+
+    func getPlaybackState(completion: @escaping ([String: Any]) -> Void) {
+        queue.async {
+            guard let cmd = self.currentCommand,
+                  (cmd["action"] as? String) == "play" else {
+                completion(["ok": true, "active": false])
+                return
+            }
+            let now = Date().timeIntervalSince1970
+            let isActive: Bool
+            if self.currentCommandIsRelayed {
+                isActive = (now - self.currentCommandCreatedAt) < 20 || (now - self.lastProxyAt) < 20
+            } else {
+                isActive = (now - self.currentCommandCreatedAt) < 55
+            }
+            if !isActive {
+                completion(["ok": true, "active": false])
+                return
+            }
+            completion([
+                "ok": true,
+                "active": true,
+                "title": (cmd["title"] as? String) ?? "Stream",
+                "originalUrl": (cmd["originalUrl"] as? String) ?? "",
+                "referer": (cmd["referer"] as? String) ?? "",
+                "relay": self.currentCommandIsRelayed,
+                "engine": (cmd["engine"] as? String) ?? "auto"
+            ])
         }
     }
 
@@ -457,7 +492,8 @@ final class CastBridgeServer: @unchecked Sendable {
                     if !currentCommandIsRelayed {
                         scheduleIdleShutdownLocked(seconds: 12)
                     } else {
-                        scheduleIdleShutdownLocked(seconds: 90)
+                        lastProxyAt = Date().timeIntervalSince1970
+            scheduleIdleShutdownLocked(seconds: 90)
                     }
                 }
             }
@@ -474,6 +510,7 @@ final class CastBridgeServer: @unchecked Sendable {
                 return
             }
 
+            lastProxyAt = Date().timeIntervalSince1970
             scheduleIdleShutdownLocked(seconds: 90)
             var req = URLRequest(url: targetUrl, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
             req.httpMethod = "GET"
