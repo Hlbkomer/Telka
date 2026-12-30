@@ -27,7 +27,7 @@ while watching, Telka briefly shows:
 
 - a bottom-left info card with channel logo, channel name, genre/year metadata
   (when available), current programme title, time range with an hourglass icon
-  and remaining duration (`XX min` / `X h XX min`), progress bar, up to 8 lines
+  and remaining duration (`XX min` / `X h XX min`), progress bar, up to 10 lines
   of plot description (when available), and a language-neutral next-icon (`⏭`)
   row for the upcoming show
 - an upper-right clock showing the current Bratislava time

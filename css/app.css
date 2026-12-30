@@ -281,7 +281,7 @@ textarea {
   font-size: 18px;
   line-height: 1.38;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 8;
+  -webkit-line-clamp: 10;
 }
 
 .overlay-next {
