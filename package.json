@@ -1,0 +1,10 @@
+{
+  "name": "telka",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "check": "node scripts/check.js",
+    "serve": "node scripts/serve.js",
+    "cast": "node scripts/cast.js"
+  }
+}

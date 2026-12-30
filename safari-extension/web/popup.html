@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Telka Cast</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app">
+    <div class="head">
+      <span id="dot" class="dot"></span>
+      <span id="state" class="state">Finding stream...</span>
+    </div>
+    <p id="title" class="title"></p>
+    <p id="hint" class="hint"></p>
+
+    <div class="actions">
+      <button id="main-btn" type="button" class="btn primary">Stop TV</button>
+    </div>
+
+    <div id="extras" class="extras" hidden>
+      <button id="compat-btn" type="button" class="link-btn">Not playing? Try direct TV player</button>
+      <div id="alt-wrap" class="alt-wrap" hidden>
+        <p class="alt-label">Other streams on this page:</p>
+        <div id="alt-list" class="alt-list"></div>
+      </div>
+    </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

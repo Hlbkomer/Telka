@@ -1,0 +1,9 @@
+.DS_Store
+.build/
+.buildResult/
+*.wgt
+*.log
+*.p12
+node_modules/
+js/local-credentials.js
+safari-extension/build/

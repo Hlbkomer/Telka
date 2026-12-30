@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob: https: http:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https: http:; style-src 'self' 'unsafe-inline' https: http:; img-src 'self' data: blob: https: http:; media-src 'self' blob: https: http:; connect-src 'self' https: http: wss:; frame-src 'self' data: blob: https: http:;">
+  <title>Telka</title>
+  <link rel="stylesheet" href="css/app.css">
+  <script src="$WEBAPIS/webapis/webapis.js"></script>
+</head>
+<body>
+  <main class="app-shell">
+    <section class="player-stage" aria-label="Player" aria-hidden="true">
+      <video id="html5-video" class="html5-video" playsinline autoplay controls></video>
+      <iframe id="external-frame-player" class="external-frame-player" title="External live player" allow="autoplay; fullscreen; encrypted-media; picture-in-picture"></iframe>
+      <object id="avplay-object" class="avplay-object" type="application/avplayer"></object>
+    </section>
+
+    <section id="channel-overlay" class="channel-overlay" aria-live="polite" aria-hidden="true">
+      <div class="channel-overlay-card">
+        <span id="overlay-icon" class="channel-mark overlay-mark">TV</span>
+        <div class="channel-overlay-copy">
+          <p class="mini-label">Now On</p>
+          <h2 id="overlay-channel">Channel</h2>
+          <p id="overlay-program">Programme guide loading.</p>
+          <p id="overlay-time"></p>
+        </div>
+      </div>
+    </section>
+
+    <div id="overlay-clock" class="overlay-clock" aria-hidden="true">--:--</div>
+
+    <section class="channel-board" aria-label="Channels">
+      <header class="board-header">
+        <div>
+          <p class="eyebrow">Telka</p>
+          <h1>Channels</h1>
+        </div>
+        <div class="board-summary">
+          <span id="channel-count">0 channels</span>
+          <span id="guide-state">Guide loading</span>
+        </div>
+      </header>
+
+      <div id="channel-grid" class="channel-grid" aria-label="Channel list"></div>
+    </section>
+
+    <aside class="control-panel" aria-label="Time, weather, and system log">
+      <section class="info-card" aria-label="Time and weather">
+        <div class="local-main-row">
+          <div>
+            <p class="eyebrow">Bratislava</p>
+            <p id="sidebar-time" class="sidebar-time">--:--</p>
+            <p id="sidebar-date" class="sidebar-date">Loading time</p>
+          </div>
+          <div class="local-weather-now">
+            <span id="weather-icon" class="weather-icon" aria-hidden="true"></span>
+            <div>
+              <p id="weather-temp" class="weather-temp">--&deg;C</p>
+              <p id="weather-summary" class="weather-summary">Loading</p>
+              <p id="weather-feels-like" class="weather-feels-like">Feels like: --</p>
+            </div>
+          </div>
+        </div>
+        <dl class="weather-stats">
+          <div>
+            <dt>Range</dt>
+            <dd id="weather-range">--</dd>
+          </div>
+          <div>
+            <dt>Humidity</dt>
+            <dd id="weather-humidity">--</dd>
+          </div>
+          <div>
+            <dt>Wind</dt>
+            <dd id="weather-wind">--</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="world-weather-card" aria-label="World weather">
+        <p class="mini-label">World Weather</p>
+        <div id="world-weather-list" class="world-weather-list"></div>
+      </section>
+
+      <section class="log-panel">
+        <p class="mini-label">System Log</p>
+        <pre id="event-log" class="event-log" aria-live="polite"></pre>
+      </section>
+    </aside>
+  </main>
+
+  <script src="js/local-credentials.js"></script>
+  <script src="js/hls.min.js"></script>
+  <script src="js/dash.all.min.js"></script>
+  <script src="js/channels.js"></script>
+  <script src="js/guide.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
