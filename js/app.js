@@ -17,9 +17,14 @@
   var channelOverlay = document.getElementById("channel-overlay");
   var overlayClock = document.getElementById("overlay-clock");
   var overlayIcon = document.getElementById("overlay-icon");
+  var overlayMeta = document.getElementById("overlay-meta");
   var overlayChannel = document.getElementById("overlay-channel");
   var overlayProgram = document.getElementById("overlay-program");
   var overlayTime = document.getElementById("overlay-time");
+  var overlayProgress = document.getElementById("overlay-progress");
+  var overlayProgressFill = document.getElementById("overlay-progress-fill");
+  var overlayDesc = document.getElementById("overlay-desc");
+  var overlayNext = document.getElementById("overlay-next");
 
   var focusables = [];
   var focusIndex = 0;
@@ -56,7 +61,11 @@
   function updateChannelOverlay(channelKey) {
     var ui = uiForChannel(channelKey);
     var channel = channels[channelKey];
+    var info = guide.programmeInfo(channelKey) || {};
     var time = guide.programmeTime(channelKey);
+    var progress = guide.programmeProgress(channelKey);
+    var timeLabel;
+    var nextLabel;
 
     if (!channel) {
       return;
@@ -71,6 +80,15 @@
       ].join("");
       overlayIcon.style.setProperty("--card-accent", ui.color);
     }
+    if (overlayMeta) {
+      if (info.meta) {
+        overlayMeta.textContent = info.meta;
+        overlayMeta.hidden = false;
+      } else {
+        overlayMeta.textContent = "";
+        overlayMeta.hidden = true;
+      }
+    }
     if (overlayChannel) {
       overlayChannel.textContent = channel.name;
     }
@@ -78,7 +96,40 @@
       overlayProgram.textContent = guide.programmeText(channelKey);
     }
     if (overlayTime) {
-      overlayTime.textContent = time || "Live now";
+      timeLabel = time || "Live now";
+      if (progress && progress.remainingMin > 0) {
+        timeLabel += " \u00b7 " + progress.remainingMin + " min left";
+      }
+      overlayTime.textContent = timeLabel;
+    }
+    if (overlayProgress && overlayProgressFill) {
+      if (progress) {
+        overlayProgressFill.style.width = progress.percent.toFixed(1) + "%";
+        overlayProgress.hidden = false;
+      } else {
+        overlayProgressFill.style.width = "0%";
+        overlayProgress.hidden = true;
+      }
+    }
+    if (overlayDesc) {
+      if (info.description) {
+        overlayDesc.textContent = info.description;
+        overlayDesc.hidden = false;
+      } else {
+        overlayDesc.textContent = "";
+        overlayDesc.hidden = true;
+      }
+    }
+    if (overlayNext) {
+      if (info.nextTitle) {
+        nextLabel = info.nextTime ? ("Next " + info.nextTime) : "Next";
+        overlayNext.innerHTML = "<span class=\"overlay-next-label\">" +
+          escapeHtml(nextLabel) + "</span>" + escapeHtml(info.nextTitle);
+        overlayNext.hidden = false;
+      } else {
+        overlayNext.textContent = "";
+        overlayNext.hidden = true;
+      }
     }
   }
 
@@ -116,7 +167,7 @@
     if (channelOverlayTimer) {
       window.clearTimeout(channelOverlayTimer);
     }
-    channelOverlayTimer = window.setTimeout(hideChannelOverlay, 5200);
+    channelOverlayTimer = window.setTimeout(hideChannelOverlay, 6500);
   }
 
   function showCastOverlay(item) {
@@ -132,6 +183,10 @@
       overlayIcon.innerHTML = "<span class=\"channel-fallback\">CAST</span>";
       overlayIcon.style.setProperty("--card-accent", "#1fb7a6");
     }
+    if (overlayMeta) {
+      overlayMeta.textContent = "";
+      overlayMeta.hidden = true;
+    }
     if (overlayChannel) {
       overlayChannel.textContent = item.title || "Cast Stream";
     }
@@ -144,6 +199,17 @@
     }
     if (overlayTime) {
       overlayTime.textContent = "Live stream";
+    }
+    if (overlayProgress) {
+      overlayProgress.hidden = true;
+    }
+    if (overlayDesc) {
+      overlayDesc.textContent = "";
+      overlayDesc.hidden = true;
+    }
+    if (overlayNext) {
+      overlayNext.textContent = "";
+      overlayNext.hidden = true;
     }
 
     channelOverlay.classList.add("is-visible");
@@ -158,6 +224,40 @@
       window.clearTimeout(channelOverlayTimer);
     }
     channelOverlayTimer = window.setTimeout(hideChannelOverlay, 5200);
+  }
+
+  function applyCardProgress(card, channelKey, nowMs) {
+    var bar = card && card.querySelector(".channel-progress");
+    var fill = bar && bar.querySelector(".channel-progress-fill");
+    var progress;
+
+    if (!bar || !fill) {
+      return;
+    }
+
+    progress = guide.programmeProgress(channelKey, nowMs);
+    if (progress) {
+      fill.style.width = progress.percent.toFixed(1) + "%";
+      bar.hidden = false;
+    } else {
+      fill.style.width = "0%";
+      bar.hidden = true;
+    }
+  }
+
+  function refreshAllProgressBars() {
+    var nowMs = Date.now();
+    if (channelGrid) {
+      channelOrder.forEach(function (channelKey) {
+        var card = channelGrid.querySelector("[data-channel-key='" + channelKey + "']");
+        if (card) {
+          applyCardProgress(card, channelKey, nowMs);
+        }
+      });
+    }
+    if (overlayChannelKey) {
+      updateChannelOverlay(overlayChannelKey);
+    }
   }
 
   function updateChannelCard(channelKey) {
@@ -180,6 +280,7 @@
     if (timeNode) {
       timeNode.textContent = guide.programmeTime(channelKey);
     }
+    applyCardProgress(card, channelKey);
     if (overlayChannelKey === channelKey) {
       updateChannelOverlay(channelKey);
     }
@@ -220,6 +321,7 @@
         "<span class=\"channel-time\">", escapeHtml(time), "</span>",
         "</span></span>",
         "<span class=\"channel-program\">", escapeHtml(program), "</span>",
+        "<span class=\"channel-progress\" hidden><span class=\"channel-progress-fill\"></span></span>",
         "</button>"
       ].join("");
     }).join("");
@@ -595,7 +697,8 @@
     guide.init({
       log: log,
       onChannelUpdated: updateChannelCard,
-      onAllUpdated: refreshProgrammeCards
+      onAllUpdated: refreshProgrammeCards,
+      onMinuteTick: refreshAllProgressBars
     });
     player.init({
       log: log,

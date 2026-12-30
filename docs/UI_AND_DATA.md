@@ -14,8 +14,9 @@ Each channel card shows:
 - channel logo
 - channel name
 - best known quality label
-- current programme title, when available
 - current programme time range, when available
+- full-width current programme title underneath the logo
+- subtle bottom-edge progress bar for scheduled broadcasts
 
 The provider/source line was removed to keep cards cleaner and shorter.
 
@@ -24,11 +25,12 @@ The provider/source line was removed to keep cards cleaner and shorter.
 When a channel starts, changes during playback, or the user presses `OK/Enter`
 while watching, Telka briefly shows:
 
-- a bottom-left info card with channel logo, channel name, current programme
-  title, and programme time range
+- a bottom-left info card with channel logo, channel name, genre/year metadata
+  (when available), current programme title, time range with minutes remaining,
+  progress bar, short plot description (when available), and **Up Next** show
 - an upper-right clock showing the current Bratislava time
 
-Both elements are non-focusable and disappear automatically after ~5 seconds.
+Both elements are non-focusable and disappear automatically after ~6.5 seconds.
 Pressing `OK/Enter` during playback also refreshes the programme guide if it is
 older than five minutes. The logo and text spacing were tuned so wide logos do
 not touch the programme text.

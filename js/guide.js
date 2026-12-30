@@ -41,7 +41,8 @@
   var hooks = {
     log: function () {},
     onChannelUpdated: function () {},
-    onAllUpdated: function () {}
+    onAllUpdated: function () {},
+    onMinuteTick: function () {}
   };
 
   function log(message) {
@@ -62,6 +63,37 @@
 
   function programmeTime(channelKey) {
     return (programmeByChannel[channelKey] && programmeByChannel[channelKey].time) || "";
+  }
+
+  function programmeInfo(channelKey) {
+    return programmeByChannel[channelKey] || null;
+  }
+
+  function programmeProgress(channelKey, nowMs) {
+    var entry = programmeByChannel[channelKey];
+    var now = typeof nowMs === "number" ? nowMs : Date.now();
+    var duration;
+    var elapsed;
+    var percent;
+    var remainingMin;
+
+    if (!entry || !entry.start || !entry.stop || entry.stop <= entry.start) {
+      return null;
+    }
+
+    if (now < entry.start || now > entry.stop) {
+      return null;
+    }
+
+    duration = entry.stop - entry.start;
+    elapsed = now - entry.start;
+    percent = Math.max(0, Math.min(100, (elapsed / duration) * 100));
+    remainingMin = Math.max(0, Math.ceil((entry.stop - now) / 60000));
+
+    return {
+      percent: percent,
+      remainingMin: remainingMin
+    };
   }
 
   function formatSidebarTime(date) {
@@ -422,6 +454,9 @@
     now = now || new Date();
     updateSidebarTime(now);
     updateWorldWeatherClocks(now);
+    if (hooks.onMinuteTick) {
+      hooks.onMinuteTick();
+    }
   }
 
   function scheduleClockTick() {
@@ -501,15 +536,20 @@
     return time;
   }
 
-  function formatGuideTime(start, stop) {
-    var options = { hour: "2-digit", minute: "2-digit" };
+  function formatGuideClock(timestamp) {
+    if (!timestamp) {
+      return "";
+    }
 
+    return new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function formatGuideTime(start, stop) {
     if (!start || !stop) {
       return "";
     }
 
-    return new Date(start).toLocaleTimeString([], options) + " - " +
-      new Date(stop).toLocaleTimeString([], options);
+    return formatGuideClock(start) + " - " + formatGuideClock(stop);
   }
 
   function stripGuideHtml(value) {
@@ -574,6 +614,11 @@
     return formatGuideMinute(start) + " - " + formatGuideMinute(stop);
   }
 
+  function localMinuteToTimestamp(now, minuteOffset) {
+    var dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
+    return dayStart + minuteOffset * 60000;
+  }
+
   function programmeFromDailyEntries(entries) {
     var normalized = [];
     var now = new Date();
@@ -581,6 +626,10 @@
     var activeIndex = -1;
     var active;
     var next;
+    var activeMinute;
+    var nextMinute;
+    var start = 0;
+    var stop = 0;
     var i;
     var minute;
     var title;
@@ -617,9 +666,26 @@
     active = normalized[activeIndex];
     next = normalized[(activeIndex + 1) % normalized.length];
 
+    if (normalized.length > 1) {
+      activeMinute = active.minute;
+      nextMinute = next.minute;
+      if (activeMinute > nowMinute) {
+        activeMinute -= 1440;
+      }
+      if (nextMinute <= activeMinute) {
+        nextMinute += 1440;
+      }
+      start = localMinuteToTimestamp(now, activeMinute);
+      stop = localMinuteToTimestamp(now, nextMinute);
+    }
+
     return {
       title: active.title,
-      time: normalized.length > 1 ? formatGuideMinuteRange(active.minute, next.minute) : formatGuideMinute(active.minute)
+      time: normalized.length > 1 ? formatGuideMinuteRange(active.minute, next.minute) : formatGuideMinute(active.minute),
+      start: start,
+      stop: stop,
+      nextTitle: normalized.length > 1 ? next.title : "",
+      nextTime: normalized.length > 1 ? formatGuideMinute(next.minute) : ""
     };
   }
 
@@ -646,7 +712,13 @@
 
     programmeByChannel[channelKey] = {
       title: programme.title,
-      time: programme.time || ""
+      time: programme.time || "",
+      start: programme.start || 0,
+      stop: programme.stop || 0,
+      nextTitle: programme.nextTitle || "",
+      nextTime: programme.nextTime || "",
+      description: programme.description || "",
+      meta: programme.meta || ""
     };
     hooks.onChannelUpdated(channelKey);
     return true;
@@ -677,8 +749,35 @@
     }
   }
 
+  function parseXmlTvMeta(body) {
+    var parts = [];
+    var dateMatch = /<date>(\d{4})<\/date>/.exec(body);
+    var catRegex = /<category(?:\s+[^>]*)?>([\s\S]*?)<\/category>/g;
+    var cats = [];
+    var catMatch;
+    var cat;
+
+    if (dateMatch && dateMatch[1]) {
+      parts.push(dateMatch[1]);
+    }
+
+    while ((catMatch = catRegex.exec(body)) && cats.length < 2) {
+      cat = stripGuideHtml(catMatch[1]);
+      if (cat && cats.indexOf(cat) === -1) {
+        cats.push(cat);
+      }
+    }
+
+    if (cats.length) {
+      parts.push(cats.join(", "));
+    }
+
+    return parts.join(" \u00b7 ");
+  }
+
   function parseProgrammeGuide(xml) {
     var wanted = {};
+    var nextByChannel = {};
     var programmeRegex = /<programme\s+([^>]*)>([\s\S]*?)<\/programme>/g;
     var now = Date.now();
     var match;
@@ -703,7 +802,10 @@
       var stop;
       var titleMatch;
       var subTitleMatch;
+      var descMatch;
       var title;
+      var desc;
+      var meta;
 
       if (!channelKeys) {
         continue;
@@ -711,7 +813,7 @@
 
       start = parseXmlTvTime(xmlAttr(attrs, "start"));
       stop = parseXmlTvTime(xmlAttr(attrs, "stop"));
-      if (!start || !stop || now < start || now >= stop) {
+      if (!start || !stop || stop <= now) {
         continue;
       }
 
@@ -722,13 +824,42 @@
         title += ": " + xmlDecode(subTitleMatch[1]);
       }
 
-      channelKeys.forEach(function (channelKey) {
-        programmeByChannel[channelKey] = {
-          title: title || programmeFallback(channelKey),
-          time: formatGuideTime(start, stop)
-        };
-      });
+      if (now >= start && now < stop) {
+        descMatch = /<desc(?:\s+[^>]*)?>([\s\S]*?)<\/desc>/.exec(body);
+        desc = descMatch ? stripGuideHtml(descMatch[1]) : "";
+        meta = parseXmlTvMeta(body);
+
+        channelKeys.forEach(function (channelKey) {
+          programmeByChannel[channelKey] = {
+            title: title || programmeFallback(channelKey),
+            time: formatGuideTime(start, stop),
+            start: start,
+            stop: stop,
+            nextTitle: "",
+            nextTime: "",
+            description: desc,
+            meta: meta
+          };
+        });
+      } else if (start >= now && title) {
+        channelKeys.forEach(function (channelKey) {
+          if (!nextByChannel[channelKey] || start < nextByChannel[channelKey].start) {
+            nextByChannel[channelKey] = {
+              start: start,
+              title: title,
+              time: formatGuideClock(start)
+            };
+          }
+        });
+      }
     }
+
+    Object.keys(nextByChannel).forEach(function (channelKey) {
+      if (programmeByChannel[channelKey]) {
+        programmeByChannel[channelKey].nextTitle = nextByChannel[channelKey].title;
+        programmeByChannel[channelKey].nextTime = nextByChannel[channelKey].time;
+      }
+    });
   }
 
   function parseAktualityGuide(html) {
@@ -777,15 +908,34 @@
     active = raw[activeIndex];
     next = raw[(activeIndex + 1) % raw.length];
 
+    var aktStart = 0;
+    var aktStop = 0;
+    if (raw.length > 1) {
+      var dayAdjust = (now.getHours() * 60 + now.getMinutes()) < firstMinute ? -1440 : 0;
+      var startMin = active.orderMinute + dayAdjust;
+      var nextMin = next.orderMinute + dayAdjust;
+      if (nextMin <= startMin) {
+        nextMin += 1440;
+      }
+      aktStart = localMinuteToTimestamp(now, startMin);
+      aktStop = localMinuteToTimestamp(now, nextMin);
+    }
+
     return {
       title: active.title,
-      time: raw.length > 1 ? formatGuideMinuteRange(active.minute, next.minute) : formatGuideMinute(active.minute)
+      time: raw.length > 1 ? formatGuideMinuteRange(active.minute, next.minute) : formatGuideMinute(active.minute),
+      start: aktStart,
+      stop: aktStop,
+      nextTitle: raw.length > 1 ? next.title : "",
+      nextTime: raw.length > 1 ? formatGuideMinute(next.minute) : ""
     };
   }
 
   function parseOrfGuide(html) {
     var regex = /data-start-time="([^"]+)"\s+data-end-time="([^"]+)"[\s\S]*?<div class="series-title"[^>]*>([\s\S]*?)<\/div>(?:\s*<div class="episode-title"[^>]*>([\s\S]*?)<\/div>)?/g;
     var now = Date.now();
+    var current = null;
+    var nextItem = null;
     var match;
 
     while ((match = regex.exec(html))) {
@@ -795,22 +945,43 @@
       var episode;
       var title;
 
-      if (!start || !stop || now < start || now >= stop) {
+      if (!start || !stop || stop <= now) {
         continue;
       }
 
       series = stripGuideHtml(match[3] || "");
       episode = stripGuideHtml(match[4] || "");
       title = series && episode && series !== episode ? (series + ": " + episode) : (series || episode);
-      if (title) {
-        return {
+      if (!title) {
+        continue;
+      }
+
+      if (now >= start && now < stop) {
+        current = {
           title: title,
-          time: formatGuideTime(start, stop)
+          time: formatGuideTime(start, stop),
+          start: start,
+          stop: stop
+        };
+      } else if (start >= now && (!nextItem || start < nextItem.start)) {
+        nextItem = {
+          start: start,
+          title: title,
+          time: formatGuideClock(start)
         };
       }
     }
 
-    return null;
+    if (!current) {
+      return null;
+    }
+
+    if (nextItem) {
+      current.nextTitle = nextItem.title;
+      current.nextTime = nextItem.time;
+    }
+
+    return current;
   }
 
   function parseW24Guide(html) {
@@ -863,17 +1034,24 @@
       return null;
     }
 
+    var nextDoku = activeIndex + 1 < items.length ? items[activeIndex + 1] : null;
+
     return {
       title: items[activeIndex].title,
-      time: activeIndex + 1 < items.length ? formatGuideTime(items[activeIndex].start, items[activeIndex + 1].start) : ""
+      time: nextDoku ? formatGuideTime(items[activeIndex].start, nextDoku.start) : "",
+      start: nextDoku ? items[activeIndex].start : 0,
+      stop: nextDoku ? nextDoku.start : 0,
+      nextTitle: nextDoku ? nextDoku.title : "",
+      nextTime: nextDoku ? formatGuideClock(nextDoku.start) : ""
     };
   }
 
   function parseOktoGuide(html) {
-    var blockMatch = /current-episode[\s\S]{0,1200}?<h1[^>]*class="name"[^>]*>([\s\S]*?)<\/h1>[\s\S]{0,400}?<time[^>]*>([\s\S]*?)<\/time>/i.exec(html || "");
+    var blockMatch = /current-episode[\s\S]{0,1200}?<h1[^>]*class="name"[^>]*>([\s\S]*?)<\/h1>[\s\S]{0,400}?<time[^>]*>([\s\S]*?)<\/time>(?:[\s\S]{0,400}?<p[^>]*class="description"[^>]*>([\s\S]*?)<\/p>)?/i.exec(html || "");
     var title;
     var timeText;
     var timeMatch;
+    var desc;
 
     if (!blockMatch) {
       return null;
@@ -886,10 +1064,12 @@
 
     timeText = stripGuideHtml(blockMatch[2]);
     timeMatch = /(\d{2}:\d{2})/.exec(timeText);
+    desc = blockMatch[3] ? stripGuideHtml(blockMatch[3]) : "";
 
     return {
       title: title,
-      time: timeMatch ? timeMatch[1] : ""
+      time: timeMatch ? timeMatch[1] : "",
+      description: desc
     };
   }
 
@@ -938,9 +1118,15 @@
       return null;
     }
 
+    var nextFs1 = activeIndex + 1 < items.length ? items[activeIndex + 1] : null;
+
     return {
       title: items[activeIndex].title,
-      time: activeIndex + 1 < items.length ? formatGuideTime(items[activeIndex].start, items[activeIndex + 1].start) : ""
+      time: nextFs1 ? formatGuideTime(items[activeIndex].start, nextFs1.start) : "",
+      start: nextFs1 ? items[activeIndex].start : 0,
+      stop: nextFs1 ? nextFs1.start : 0,
+      nextTitle: nextFs1 ? nextFs1.title : "",
+      nextTime: nextFs1 ? formatGuideClock(nextFs1.start) : ""
     };
   }
 
@@ -988,18 +1174,21 @@
     var events = response && response.events || [];
     var now = Date.now();
     var active = null;
+    var nextEvent = null;
     var i;
     var event;
     var start;
     var stop;
+    var nextStart;
 
     for (i = 0; i < events.length; i += 1) {
       event = events[i] || {};
       start = Date.parse(event.currentStartDate || event.startDate || "");
       stop = Date.parse(event.endDate || "");
-      if (event.runningState === "now" || (start && stop && now >= start && now < stop)) {
+      if (!active && (event.runningState === "now" || (start && stop && now >= start && now < stop))) {
         active = event;
-        break;
+      } else if (active && !nextEvent && (event.runningState === "next" || (start && start >= now))) {
+        nextEvent = event;
       }
     }
 
@@ -1009,10 +1198,16 @@
 
     start = Date.parse(active.currentStartDate || active.startDate || "");
     stop = Date.parse(active.endDate || "");
+    nextStart = nextEvent ? Date.parse(nextEvent.currentStartDate || nextEvent.startDate || "") : 0;
 
     return {
       title: ardProgrammeTitle(active),
-      time: formatGuideTime(start, stop)
+      time: formatGuideTime(start, stop),
+      start: start || 0,
+      stop: stop || 0,
+      nextTitle: nextEvent ? ardProgrammeTitle(nextEvent) : "",
+      nextTime: nextStart ? formatGuideClock(nextStart) : "",
+      description: stripGuideHtml(active.shortSynopsis || active.synopsis || "")
     };
   }
 
@@ -1094,9 +1289,22 @@
       times.push(timeMatch[1]);
     }
 
+    var elapsedSec = channel && parseInt(channel.elapsed, 10);
+    var durationSec = channel && parseInt(channel.duration, 10);
+    var now = Date.now();
+    var stvrStart = 0;
+    var stvrStop = 0;
+
+    if (durationSec > 0 && !isNaN(elapsedSec) && elapsedSec >= 0) {
+      stvrStart = now - elapsedSec * 1000;
+      stvrStop = stvrStart + durationSec * 1000;
+    }
+
     return {
       title: title,
-      time: times.length >= 2 ? times[0] + " - " + times[1] : ""
+      time: times.length >= 2 ? times[0] + " - " + times[1] : "",
+      start: stvrStart,
+      stop: stvrStop
     };
   }
 
@@ -1265,19 +1473,36 @@
         continue;
       }
 
-      for (s = 0; s < segments.length && !active; s += 1) {
+      var allItems = [];
+      for (s = 0; s < segments.length; s += 1) {
         var items = segments[s] && segments[s].items || [];
         for (k = 0; k < items.length; k += 1) {
-          var item = items[k] || {};
-          var start = Date.parse(item.start_at || "");
-          var stop = Date.parse(item.end_at || "");
-          if (start && stop && now >= start && now < stop) {
-            active = {
-              title: stripGuideHtml(item.title || ""),
-              time: formatGuideTime(start, stop)
-            };
-            break;
+          allItems.push(items[k] || {});
+        }
+      }
+
+      for (k = 0; k < allItems.length; k += 1) {
+        var item = allItems[k];
+        var start = Date.parse(item.start_at || "");
+        var stop = Date.parse(item.end_at || "");
+        if (start && stop && now >= start && now < stop) {
+          var nextItem = k + 1 < allItems.length ? allItems[k + 1] : null;
+          var nextStart = nextItem ? Date.parse(nextItem.start_at || "") : 0;
+          var metaParts = [];
+          if (item.season) {
+            metaParts.push("S" + stripGuideHtml(item.season));
           }
+          active = {
+            title: stripGuideHtml(item.title || ""),
+            time: formatGuideTime(start, stop),
+            start: start,
+            stop: stop,
+            nextTitle: nextItem ? stripGuideHtml(nextItem.title || "") : "",
+            nextTime: nextStart ? formatGuideClock(nextStart) : "",
+            description: stripGuideHtml(item.description || item.short_description || ""),
+            meta: metaParts.join(" \u00b7 ")
+          };
+          break;
         }
       }
 
@@ -1378,6 +1603,8 @@
     formatCurrentTime: formatSidebarTime,
     programmeFallback: programmeFallback,
     programmeText: programmeText,
-    programmeTime: programmeTime
+    programmeTime: programmeTime,
+    programmeInfo: programmeInfo,
+    programmeProgress: programmeProgress
   };
 }());
