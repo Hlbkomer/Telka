@@ -84,6 +84,9 @@
       return;
     }
 
+    if (channelOverlay) {
+      channelOverlay.style.setProperty("--card-accent", ui.color);
+    }
     if (overlayIcon) {
       overlayIcon.className = "channel-mark overlay-mark has-logo";
       overlayIcon.innerHTML = [
@@ -199,6 +202,9 @@
     }
 
     overlayChannelKey = "";
+    if (channelOverlay) {
+      channelOverlay.style.setProperty("--card-accent", "#1fb7a6");
+    }
     if (overlayIcon) {
       overlayIcon.className = "channel-mark overlay-mark";
       overlayIcon.innerHTML = "<span class=\"channel-fallback\">CAST</span>";
