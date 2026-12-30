@@ -58,6 +58,19 @@
     ].join("");
   }
 
+  function formatRemainingDuration(totalMinutes) {
+    var hours;
+    var mins;
+
+    if (totalMinutes < 60) {
+      return totalMinutes + " min";
+    }
+
+    hours = Math.floor(totalMinutes / 60);
+    mins = totalMinutes % 60;
+    return hours + " h " + (mins < 10 ? "0" + mins : String(mins)) + " min";
+  }
+
   function updateChannelOverlay(channelKey) {
     var ui = uiForChannel(channelKey);
     var channel = channels[channelKey];
@@ -96,11 +109,15 @@
       overlayProgram.textContent = guide.programmeText(channelKey);
     }
     if (overlayTime) {
-      timeLabel = time || "LIVE";
+      timeLabel = escapeHtml(time || "LIVE");
       if (progress && progress.remainingMin > 0) {
-        timeLabel += " \u00b7 -" + progress.remainingMin + " min";
+        timeLabel +=
+          "<span class=\"overlay-remaining\">" +
+          "<svg class=\"overlay-remaining-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">" +
+          "<path d=\"M6 3h12M6 21h12M7 3v4.2a5 5 0 0 0 2.2 4.1L10.3 12l-1.1.7A5 5 0 0 0 7 16.8V21M17 3v4.2a5 5 0 0 1-2.2 4.1L13.7 12l1.1.7a5 5 0 0 1 2.2 4.1V21\"/>" +
+          "</svg>" + escapeHtml(formatRemainingDuration(progress.remainingMin)) + "</span>";
       }
-      overlayTime.textContent = timeLabel;
+      overlayTime.innerHTML = timeLabel;
     }
     if (overlayProgress && overlayProgressFill) {
       if (progress) {
@@ -171,7 +188,7 @@
     if (channelOverlayTimer) {
       window.clearTimeout(channelOverlayTimer);
     }
-    channelOverlayTimer = window.setTimeout(hideChannelOverlay, 11000);
+    channelOverlayTimer = window.setTimeout(hideChannelOverlay, 20000);
   }
 
   function showCastOverlay(item) {
