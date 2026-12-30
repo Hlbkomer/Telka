@@ -49,12 +49,8 @@
     hooks.log(message);
   }
 
-  function programmeFallback(channelKey) {
-    var ui = uiForChannel(channelKey);
-    if (ui.provider === "Local") {
-      return "Local live broadcast.";
-    }
-    return "Live broadcast.";
+  function programmeFallback() {
+    return "LIVE";
   }
 
   function programmeText(channelKey) {
@@ -1548,7 +1544,7 @@
     programmeGuideLastRefreshAt = Date.now();
 
     if (guideState) {
-      guideState.textContent = "Guide loading";
+      guideState.textContent = "EPG ...";
     }
 
     loadContinuousProgrammeGuides();
@@ -1558,13 +1554,13 @@
         parseProgrammeGuide(xml);
         hooks.onAllUpdated();
         if (guideState) {
-          guideState.textContent = "Guide ready";
+          guideState.textContent = "EPG \u2713";
         }
         log("Programme guide ready");
         loadLocalProgrammeGuides();
       } catch (error) {
         if (guideState) {
-          guideState.textContent = "Guide unavailable";
+          guideState.textContent = "EPG !";
         }
         log("Programme guide parse failed");
         loadLocalProgrammeGuides();
@@ -1572,7 +1568,7 @@
       programmeGuideLoading = false;
     }, function (error) {
       if (guideState) {
-        guideState.textContent = "Guide unavailable";
+        guideState.textContent = "EPG !";
       }
       log("Programme guide unavailable: " + error.message);
       loadLocalProgrammeGuides();

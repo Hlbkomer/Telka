@@ -96,9 +96,9 @@
       overlayProgram.textContent = guide.programmeText(channelKey);
     }
     if (overlayTime) {
-      timeLabel = time || "Live now";
+      timeLabel = time || "LIVE";
       if (progress && progress.remainingMin > 0) {
-        timeLabel += " \u00b7 " + progress.remainingMin + " min left";
+        timeLabel += " \u00b7 -" + progress.remainingMin + " min";
       }
       overlayTime.textContent = timeLabel;
     }
@@ -122,9 +122,13 @@
     }
     if (overlayNext) {
       if (info.nextTitle) {
-        nextLabel = info.nextTime ? ("Next " + info.nextTime) : "Next";
-        overlayNext.innerHTML = "<span class=\"overlay-next-label\">" +
-          escapeHtml(nextLabel) + "</span>" + escapeHtml(info.nextTitle);
+        nextLabel = info.nextTime ? (" " + escapeHtml(info.nextTime)) : "";
+        overlayNext.innerHTML =
+          "<span class=\"overlay-next-badge\">" +
+          "<svg class=\"overlay-next-icon\" viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\">" +
+          "<path d=\"M5 5.5v13l9.5-6.5L5 5.5zm11.5 0h2.5v13h-2.5v-13z\"/>" +
+          "</svg>" + nextLabel + "</span>" +
+          "<span class=\"overlay-next-title\">" + escapeHtml(info.nextTitle) + "</span>";
         overlayNext.hidden = false;
       } else {
         overlayNext.textContent = "";
@@ -167,7 +171,7 @@
     if (channelOverlayTimer) {
       window.clearTimeout(channelOverlayTimer);
     }
-    channelOverlayTimer = window.setTimeout(hideChannelOverlay, 6500);
+    channelOverlayTimer = window.setTimeout(hideChannelOverlay, 11000);
   }
 
   function showCastOverlay(item) {
@@ -198,7 +202,7 @@
       overlayProgram.textContent = subtitle;
     }
     if (overlayTime) {
-      overlayTime.textContent = "Live stream";
+      overlayTime.textContent = "LIVE";
     }
     if (overlayProgress) {
       overlayProgress.hidden = true;
@@ -327,7 +331,7 @@
     }).join("");
 
     if (channelCount) {
-      channelCount.textContent = channelOrder.length + " channels";
+      channelCount.textContent = String(channelOrder.length);
     }
   }
 

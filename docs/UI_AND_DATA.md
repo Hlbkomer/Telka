@@ -26,11 +26,12 @@ When a channel starts, changes during playback, or the user presses `OK/Enter`
 while watching, Telka briefly shows:
 
 - a bottom-left info card with channel logo, channel name, genre/year metadata
-  (when available), current programme title, time range with minutes remaining,
-  progress bar, short plot description (when available), and **Up Next** show
+  (when available), current programme title, time range with `-XX min`
+  remaining, progress bar, up to 5 lines of plot description (when available),
+  and a language-neutral next-icon (`⏭`) row for the upcoming show
 - an upper-right clock showing the current Bratislava time
 
-Both elements are non-focusable and disappear automatically after ~6.5 seconds.
+Both elements are non-focusable and disappear automatically after ~11 seconds.
 Pressing `OK/Enter` during playback also refreshes the programme guide if it is
 older than five minutes. The logo and text spacing were tuned so wide logos do
 not touch the programme text.

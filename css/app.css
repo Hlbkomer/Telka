@@ -116,8 +116,8 @@ textarea {
   left: 52px;
   bottom: 46px;
   z-index: 4;
-  max-width: 1040px;
-  max-width: min(1040px, calc(100vw - 104px));
+  max-width: 1160px;
+  max-width: min(1160px, calc(100vw - 104px));
   opacity: 0;
   pointer-events: none;
   transform: translateY(16px);
@@ -200,23 +200,19 @@ textarea {
   margin-bottom: 6px;
 }
 
-.overlay-head-row .mini-label {
+.overlay-head-row h2 {
   margin: 0;
+  font-size: 36px;
 }
 
 .overlay-meta {
-  margin-left: 16px;
+  margin-left: 18px;
   overflow: hidden;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.channel-overlay-copy h2 {
-  margin-bottom: 8px;
-  font-size: 36px;
 }
 
 #overlay-program,
@@ -265,27 +261,43 @@ textarea {
   overflow: hidden;
   color: #d8d2c5;
   font-size: 18px;
-  line-height: 1.35;
+  line-height: 1.38;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 5;
 }
 
 .overlay-next {
-  margin: 10px 0 0;
+  display: flex;
+  align-items: center;
+  margin: 12px 0 0;
   overflow: hidden;
   color: var(--muted);
   font-size: 17px;
   font-weight: 700;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.overlay-next-label {
-  margin-right: 8px;
+.overlay-next-badge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-right: 10px;
   color: var(--accent);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 900;
-  text-transform: uppercase;
+}
+
+.overlay-next-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+}
+
+.overlay-next-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .overlay-meta[hidden],
@@ -447,16 +459,6 @@ button {
   min-width: 0;
 }
 
-.channel-card::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 5px;
-  background: var(--card-accent);
-}
-
 .channel-card.is-active {
   border-color: rgba(255, 244, 191, 0.5);
   background:
@@ -575,10 +577,10 @@ button {
 
 .channel-progress {
   position: absolute;
-  left: 5px;
+  left: 0;
   right: 0;
   bottom: 0;
-  height: 3px;
+  height: 4px;
   background: rgba(255, 255, 255, 0.08);
   pointer-events: none;
 }
