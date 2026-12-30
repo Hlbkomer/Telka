@@ -47,7 +47,7 @@ textarea {
   height: 100vh;
   background:
     radial-gradient(ellipse 68% 48% at 14% 0%, rgba(34, 199, 184, 0.12), transparent 68%),
-    radial-gradient(ellipse 52% 42% at 72% 100%, rgba(59, 130, 246, 0.07), transparent 68%),
+    radial-gradient(ellipse 56% 46% at 86% 100%, rgba(59, 130, 246, 0.085), transparent 68%),
     linear-gradient(180deg, #0d1015 0%, var(--bg) 100%);
 }
 
@@ -374,7 +374,7 @@ textarea {
 /* Main channel board */
 .channel-board {
   min-width: 0;
-  padding: 32px 36px 20px 42px;
+  padding: 32px 18px 20px 42px;
   overflow: hidden;
 }
 
@@ -693,12 +693,8 @@ button {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 22px 24px 22px;
+  padding: 32px 40px 26px 8px;
   overflow: hidden;
-  border-left: 1px solid var(--line);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 28%),
-    #0e1116;
 }
 
 .control-panel > section + section {
@@ -985,9 +981,7 @@ button {
   }
 
   .control-panel {
-    border-left: 0;
-    border-top: 1px solid var(--line);
-    padding: 18px;
+    padding: 18px 22px 22px;
   }
 
   h1 {
