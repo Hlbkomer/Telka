@@ -177,6 +177,9 @@
   }
 
   function showChannelOverlay(channelKey) {
+    var info;
+    var timeoutMs;
+
     if (!channelOverlay || !channels[channelKey]) {
       return;
     }
@@ -191,10 +194,13 @@
       overlayClock.setAttribute("aria-hidden", "false");
     }
 
+    info = guide.programmeInfo(channelKey);
+    timeoutMs = (info && info.description) ? 20000 : 6000;
+
     if (channelOverlayTimer) {
       window.clearTimeout(channelOverlayTimer);
     }
-    channelOverlayTimer = window.setTimeout(hideChannelOverlay, 20000);
+    channelOverlayTimer = window.setTimeout(hideChannelOverlay, timeoutMs);
   }
 
   function showCastOverlay(item) {
