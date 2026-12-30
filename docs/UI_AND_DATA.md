@@ -117,10 +117,11 @@ Continuous live-service guide cards:
   channel grid and switch overlay stay informative instead of blank.
 - The continuous card only fills missing programme data. If a real guide source
   is added later for one of these channels, that source can override it.
-- Telka loads programme data at startup and refreshes it only when the channel
-  list becomes visible after playback and the previous refresh is older than
-  five minutes. There is no background programme-guide timer while a stream is
-  playing.
+- Telka loads programme data at startup and refreshes it lazily when returning
+  to the channel grid or pressing `OK/Enter` during playback if the previous
+  refresh is older than five minutes. Existing programme titles stay visible
+  while fresh guide data loads so the overlay never flashes a placeholder. There
+  is no background programme-guide timer while a stream is playing.
 
 Important XMLTV (`epg-cz.xml`) guide mappings:
 
@@ -223,9 +224,9 @@ matches the user's preferred channel-list direction.
 The early visible Accounts and Direct Stream URL sections were removed from the
 main UI because they were not needed in normal TV use.
 
-The JOJ account is baked into the local private build through
-`js/local-credentials.js`, which is gitignored. `js/player.js` reads
-`window.JOJ_LOCAL_LOGIN` directly without copying credentials into
-`localStorage`, and `js/app.js` clears any legacy `joj-tizen-player.*` storage
-keys on startup. The app does not expose manual login fields during normal
-living-room use.
+JOJ login credentials are configured locally in `js/local-credentials.js`
+(copied from `js/local-credentials.example.js`, gitignored, and packaged only
+into your local `.wgt` build). `js/player.js` reads `window.JOJ_LOCAL_LOGIN`
+directly without copying credentials into `localStorage`, and `js/app.js` clears
+any legacy `joj-tizen-player.*` storage keys on startup. The app does not expose
+manual login fields during normal living-room use.

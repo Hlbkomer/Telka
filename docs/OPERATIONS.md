@@ -42,10 +42,11 @@ certificate profile continue to work.
 - `scripts/tizen-install.sh`: build, sign, and install helper.
 - `scripts/serve.js`: local browser preview server for UI work only.
 - `scripts/cast.js`: optional CLI/LAN stream caster (`npm run cast`).
-- `scripts/build-safari-extension.sh`: compiles, Developer-ID signs, and installs
-  `/Applications/Telka Cast.app` (zero-daemon Safari toolbar extension with
-  on-demand Swift LAN cast bridge & HLS header relay, plus automatic TV app launch
-  over Samsung's `:8001` REST API).
+- `scripts/build-safari-extension.sh`: compiles, signs (using your local `Apple
+  Development` identity), and installs `/Applications/Telka Cast.app`
+  (zero-daemon Safari toolbar extension with on-demand Swift LAN cast bridge &
+  HLS header relay, plus automatic TV app launch over Samsung's `:8001` REST
+  API).
 
 ## Build And Install
 
@@ -199,15 +200,7 @@ After install, test on the actual TV:
 
 ## Git Workflow
 
-Keep changes committed in small checkpoints. The recent known-good checkpoints
-include:
-
-- `1705d4b Add international live channels`
-- `f501a4c Add Fox News Radio and update Fox Weather`
-- `f602776 Fix international channel playback routes`
-- `58939e7 Switch DW to English live feed`
-
-Do not commit:
+Keep changes committed in small, clean checkpoints. Do not commit:
 
 - `js/local-credentials.js`
 - built `.wgt` packages
