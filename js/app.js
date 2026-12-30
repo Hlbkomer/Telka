@@ -212,13 +212,15 @@
         "<button class=\"channel-card focusable\" data-channel-key=\"", escapeHtml(channelKey),
         "\" data-action=\"play-channel:", escapeHtml(channelKey),
         "\" style=\"--card-accent:", escapeHtml(ui.color), "\">",
+        "<span class=\"channel-head\">",
         channelMarkHtml(channelKey, ui, channel.name),
         "<span class=\"channel-copy\">",
         "<span class=\"channel-topline\"><span class=\"channel-name\">", escapeHtml(channel.name),
         "</span><span class=\"quality-pill\">", escapeHtml(ui.quality), "</span></span>",
-        "<span class=\"channel-program\">", escapeHtml(program), "</span>",
         "<span class=\"channel-time\">", escapeHtml(time), "</span>",
-        "</span></button>"
+        "</span></span>",
+        "<span class=\"channel-program\">", escapeHtml(program), "</span>",
+        "</button>"
       ].join("");
     }).join("");
 

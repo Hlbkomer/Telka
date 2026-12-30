@@ -514,6 +514,8 @@
 
   function stripGuideHtml(value) {
     return xmlDecode(String(value || "").replace(/<[^>]+>/g, ""))
+      .replace(/&nbsp;/gi, " ")
+      .replace(/\u00ad/g, "")
       .replace(/\s+/g, " ")
       .trim();
   }
@@ -867,6 +869,81 @@
     };
   }
 
+  function parseOktoGuide(html) {
+    var blockMatch = /current-episode[\s\S]{0,1200}?<h1[^>]*class="name"[^>]*>([\s\S]*?)<\/h1>[\s\S]{0,400}?<time[^>]*>([\s\S]*?)<\/time>/i.exec(html || "");
+    var title;
+    var timeText;
+    var timeMatch;
+
+    if (!blockMatch) {
+      return null;
+    }
+
+    title = stripGuideHtml(blockMatch[1]);
+    if (!title) {
+      return null;
+    }
+
+    timeText = stripGuideHtml(blockMatch[2]);
+    timeMatch = /(\d{2}:\d{2})/.exec(timeText);
+
+    return {
+      title: title,
+      time: timeMatch ? timeMatch[1] : ""
+    };
+  }
+
+  function parseFs1Guide(html) {
+    var rowRegex = /<tr>\s*<td>\s*(\d{2})\.(\d{2})\.(\d{4})\s*<\/td>\s*<td>\s*(\d{2}):(\d{2})\s*<\/td>\s*<td>([\s\S]*?)<\/td>\s*<td>([\s\S]*?)<\/td>\s*<\/tr>/gi;
+    var items = [];
+    var now = Date.now();
+    var activeIndex = -1;
+    var i;
+    var match;
+
+    while ((match = rowRegex.exec(html || ""))) {
+      var start = new Date(
+        parseInt(match[3], 10),
+        parseInt(match[2], 10) - 1,
+        parseInt(match[1], 10),
+        parseInt(match[4], 10),
+        parseInt(match[5], 10),
+        0,
+        0
+      ).getTime();
+      var series = stripGuideHtml(match[6]);
+      var episode = stripGuideHtml(match[7]);
+      var title = series && episode && series !== episode ? (series + ": " + episode) : (series || episode);
+
+      if (start && title) {
+        items.push({ start: start, title: title });
+      }
+    }
+
+    if (!items.length) {
+      return null;
+    }
+
+    items.sort(function (a, b) {
+      return a.start - b.start;
+    });
+
+    for (i = 0; i < items.length; i += 1) {
+      if (items[i].start <= now) {
+        activeIndex = i;
+      }
+    }
+
+    if (activeIndex < 0) {
+      return null;
+    }
+
+    return {
+      title: items[activeIndex].title,
+      time: activeIndex + 1 < items.length ? formatGuideTime(items[activeIndex].start, items[activeIndex + 1].start) : ""
+    };
+  }
+
   function parseLocalGuide(source, html) {
     if (source.parser === "aktuality") {
       return parseAktualityGuide(html);
@@ -879,6 +956,12 @@
     }
     if (source.parser === "dokusat") {
       return parseDokusatGuide(html);
+    }
+    if (source.parser === "okto") {
+      return parseOktoGuide(html);
+    }
+    if (source.parser === "fs1") {
+      return parseFs1Guide(html);
     }
     if (source.parser === "tvbratislava") {
       return parseTvBratislavaGuide(html);

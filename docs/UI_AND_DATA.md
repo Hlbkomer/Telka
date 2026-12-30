@@ -134,14 +134,24 @@ Important XMLTV (`epg-cz.xml`) guide mappings:
 - `MARKÍZA` maps to `MARKÍZA.cz`, `DOMA` to `DOMA.cz`, `DAJTO` to `DAJTO.cz`,
   and `MARKÍZA KRIMI` to `MARKIZA_KRIMI.cz` (all 5 Markíza channels are also
   synced from Markíza's official JSON EPG endpoint below).
-- `SENZI TV` maps to `SENZITV.cz`, `RETRO MUSIC TV` to `RETROMUSICTV.cz`, and
-  `DELUXE MUSIC` to `DELUXEMUSIC.cz`.
+- `SENZI TV` maps to `SENZITV.cz`, `RETRO MUSIC TV` to `RETROMUSICTV.cz`,
+  `DELUXE MUSIC` to `DELUXEMUSIC.cz`, `ÓČKO` to `ÓČKO.cz`, `ÓČKO STAR` to
+  `ÓČKOSTAR.cz`, and `ÓČKO EXPRES` to `ÓČKOEXPRES.cz`.
+- `POLAR TV` maps to `POLAR.cz`, `VÝCHODOČESKÁ TV` to `V1.cz`, and `MŇAU TV` to
+  `MŇAU.cz`.
+- `AL JAZEERA` maps to `ALJAZEERA.cz`, `ARIRANG TV` to `ARIRANG.cz`,
+  `BLOOMBERG` to `BLOOMBERG.cz`, `DW` to `DEUTSCHEWELLE.cz`, `EURONEWS` to
+  `EURONEWS.cz`, and `SKY NEWS` to `SKYNEWS.cz` (falling back to their
+  continuous live-service labels if XMLTV has a gap).
 
 Local / official broadcaster guide sources:
 
 - `JOJKRIMI`: parsed from `https://tv-program.aktuality.sk/stanica/joj-krimi/`
   (`parseAktualityGuide`, reading today's `tv-channel-day` block with overnight
   wrap handling), because `epg-cz.xml` dropped the old `WAU.cz` identifier.
+- `TV LUX`: parsed from `https://tv-program.aktuality.sk/stanica/lux/`
+  (`parseAktualityGuide`), because `TVLUX.cz` in `epg-cz.xml` carries Luxe.TV
+  rather than Slovak TV LUX.
 - `MARKÍZA`, `DOMA`, `DAJTO`, `MARKÍZA KRIMI`, and `MARKÍZA KLASIK`: loaded
   from Markíza's official JSON EPG API at
   `https://www.markiza.sk/api/v1/program/epg/648?day=YYYY-MM-DD` (rolling back
@@ -153,6 +163,8 @@ Local / official broadcaster guide sources:
 - `ORF III`: parsed from `https://tv.orf.at/program/orf3/index.html` (`parseOrfGuide`).
 - `W24`: parsed from `https://www.w24.at/Programm/Heute` (`parseW24Guide`).
 - `DOKUSAT`: parsed from `https://www.dokusat.de/tv-programm` (`parseDokusatGuide`).
+- `OKTO`: parsed from `https://www.okto.tv/de/tv/` (`parseOktoGuide`).
+- `FS1 SALZBURG`: parsed from `https://fs1.tv/programm/` (`parseFs1Guide`).
 - `STVR 1`, `STVR 2`, `STVR SPORT`, and `STVR :24`: loaded from STVR's own live snippets at
   `https://www.stvr.sk/json/snippet/broadcast_live_all.json?...`. This
   overrides XMLTV for STVR because the external `DVOJKA.cz` entry was observed

@@ -350,9 +350,11 @@ button {
   --card-accent: var(--accent);
   position: relative;
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
   min-height: 136px;
-  padding: 15px 16px;
+  padding: 12px 15px 11px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.11);
   border-radius: 8px;
@@ -361,6 +363,13 @@ button {
     var(--surface);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 24px var(--shadow);
   text-align: left;
+}
+
+.channel-head {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
 }
 
 .channel-card::before {
@@ -382,11 +391,11 @@ button {
 
 .channel-mark {
   display: flex;
-  flex: 0 0 88px;
+  flex: 0 0 82px;
   align-items: center;
   justify-content: center;
-  width: 88px;
-  height: 60px;
+  width: 82px;
+  height: 54px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 8px;
   background:
@@ -394,7 +403,7 @@ button {
     #eef3f4;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 8px 14px rgba(0, 0, 0, 0.26);
   color: #fff;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 900;
   line-height: 1;
   text-align: center;
@@ -402,8 +411,8 @@ button {
 
 .channel-logo {
   display: block;
-  max-width: 76px;
-  max-height: 50px;
+  max-width: 72px;
+  max-height: 44px;
   object-fit: contain;
 }
 
@@ -431,7 +440,8 @@ button {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  margin-left: 10px;
+  justify-content: center;
+  margin-left: 11px;
   min-width: 0;
 }
 
@@ -439,7 +449,6 @@ button {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 8px;
 }
 
 .channel-topline > * + * {
@@ -451,7 +460,7 @@ button {
   color: var(--text);
   font-size: 22px;
   font-weight: 900;
-  line-height: 1.02;
+  line-height: 1.04;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -468,21 +477,25 @@ button {
 
 .channel-program {
   display: -webkit-box;
-  min-height: 38px;
-  margin: 4px 0 0;
+  width: 100%;
+  margin: 10px 0 0;
   overflow: hidden;
-  color: var(--muted);
-  font-size: 15px;
-  line-height: 1.28;
+  color: #dcd6c9;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.24;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
 .channel-time {
-  margin: 8px 0 0;
+  margin: 6px 0 0;
+  overflow: hidden;
   color: var(--accent-warm);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .focusable:focus,
