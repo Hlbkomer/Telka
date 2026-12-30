@@ -176,9 +176,8 @@
     overlayChannelKey = "";
   }
 
-  function showChannelOverlay(channelKey) {
-    var info;
-    var timeoutMs;
+  function showChannelOverlay(channelKey, timeoutMs) {
+    var durationMs = typeof timeoutMs === "number" ? timeoutMs : 6000;
 
     if (!channelOverlay || !channels[channelKey]) {
       return;
@@ -194,13 +193,10 @@
       overlayClock.setAttribute("aria-hidden", "false");
     }
 
-    info = guide.programmeInfo(channelKey);
-    timeoutMs = (info && info.description) ? 20000 : 6000;
-
     if (channelOverlayTimer) {
       window.clearTimeout(channelOverlayTimer);
     }
-    channelOverlayTimer = window.setTimeout(hideChannelOverlay, timeoutMs);
+    channelOverlayTimer = window.setTimeout(hideChannelOverlay, durationMs);
   }
 
   function showCastOverlay(item) {
@@ -578,7 +574,7 @@
       } else if (castItem) {
         showCastOverlay(castItem);
       } else if (currentKey) {
-        showChannelOverlay(currentKey);
+        showChannelOverlay(currentKey, 20000);
         guide.refreshProgrammeGuideIfStale();
       }
       return;
