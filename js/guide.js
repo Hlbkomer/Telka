@@ -1238,8 +1238,6 @@
 
     programmeGuideLoading = true;
     programmeGuideLastRefreshAt = Date.now();
-    programmeByChannel = {};
-    hooks.onAllUpdated();
 
     if (guideState) {
       guideState.textContent = "Guide loading";

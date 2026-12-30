@@ -116,8 +116,9 @@ and a Samsung/Tizen developer certificate profile.
     segments over LAN, auto-launches Telka via Samsung's `:8001` REST API, and
     auto-quits once you stop watching.
 - **119 curated official channels + live EPG + Tizen 5.0-safe UI:**
-  - Grouped cleanly into Slovak & Czech Main, News & Business, Documentaries &
-    True Crime, Weather, Music, Sports, SK/CZ Regional, and German & Austrian.
+  - Grouped cleanly into Slovak & Czech Main, News & Business, Sports,
+    Documentaries & True Crime, Weather, Music, SK/CZ Regional, and German &
+    Austrian.
   - Live programme guide combining `epg-cz.xml` with official broadcaster
     endpoints (Markíza JSON EPG, STVR live snippets, ARD `nownext`, Aktuality,
     ORF III, W24, DOKUSAT, TV BA).

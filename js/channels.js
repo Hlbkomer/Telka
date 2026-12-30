@@ -739,6 +739,10 @@
     "yahoofinance",
     "ytcnbcmarathon",
     "ytcnbctv18",
+    // Sports (International)
+    "redbulltv",
+    "nbcsports",
+    "yachtingtv",
     // Documentaries (Nature, Science/History, General) & True Crime / Court
     "lovenature",
     "naturetime",
@@ -771,10 +775,6 @@
     "deluxerap",
     "kronehit",
     "oe3",
-    // Sports (International)
-    "redbulltv",
-    "nbcsports",
-    "yachtingtv",
     // Slovak & Czech Regional, Specialty & Kids
     "tvlux",
     "tvba",
