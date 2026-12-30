@@ -110,8 +110,9 @@ Working solution:
 Result:
 
 - `JOJSPORT TEST` with DASH.js ran for a long watch without the timed audio mute.
-- Normal `JOJ`, `PLUS`, `JOJKRIMI`, `JOJ24`, and `JOJSPORT` now use that DASH.js
-  path.
+- `JOJ`, `PLUS`, `JOJKRIMI`, and `JOJ24` use that DASH.js path (`JOJSPORT` was
+  later removed after verifying it is gated behind paid JOJ Play Premium; see
+  the lineup cleanup notes below).
 
 Interpretation:
 

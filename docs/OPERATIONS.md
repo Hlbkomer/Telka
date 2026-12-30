@@ -186,17 +186,16 @@ and `browse` endpoints, and try them before falling back to the stored ID.
 After install, test on the actual TV:
 
 - Launch app.
-- Confirm grid renders and remote focus moves correctly.
-- Start at least one AVPlay channel.
-- Start any changed HLS.js or DASH.js channel.
-- Watch the app log for `stream ready`, `AVPlay started`, `HLS.js video
-  started`, or `DASH.js video started`.
-- For AVPlay adaptive streams, prefer `PLAYER_MSG_BITRATE_CHANGE` and visible
-  picture quality over a single early `AVPlay info` resolution line. Samsung's
-  stream-info resolution can briefly lag behind the actual selected rendition.
-- On stop or channel switch, check for a final `AVPlay info before stop` or
-  `HTML5 video before ... stop` line. That final sample is usually more useful
-  than the first startup sample.
+- Confirm the channel grid, progress bars, and weather sidebar render and
+  remote focus moves smoothly.
+- Start at least one AVPlay channel and any changed HLS.js or DASH.js channel.
+- Press `OK/Enter` during playback to verify the full-screen programme overlay
+  (metadata, hourglass remaining time, progress bar, description, Up Next, and
+  clock) and press `OK/Enter` again to confirm instant toggle-off.
+- The on-screen System Log panel was removed from the sidebar for a cleaner
+  living-room UI; if you need verbose playback diagnostics (`AVPlay` events,
+  HLS.js/DASH.js errors, or stream info), attach Tizen WebInspector with
+  `tizen debug -p jojplayer1.JOJPlayer -s <tv-ip>:26101`.
 
 ## Git Workflow
 
@@ -229,7 +228,8 @@ is blocked online.
 
 ### Black screen after stream starts
 
-Press `Back/Return`, reopen the channel, and check the log. Typical causes:
+Press `Back/Return` and reopen the channel. Typical causes (inspectable via
+`tizen debug` if needed):
 
 - AVPlay never reached `READY`.
 - AVPlay reported `PLAYER_ERROR_NOT_SUPPORTED_FILE`.

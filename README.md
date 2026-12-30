@@ -95,12 +95,14 @@ flowchart LR
 - **Live EPG + Tizen 5.0-safe TV UI:**
   - Combines `epg-cz.xml` with official broadcaster endpoints (Markíza JSON
     EPG, STVR live snippets, ARD `nownext`, Aktuality, ORF III, W24, DOKUSAT,
-    TV BA) and keeps existing programme titles visible during background EPG
-    refreshes.
-  - Full-screen playback overlay (re-shown anytime with `OK`) with a synced
-    upper-right clock, plus a Bratislava and world-weather sidebar using inline
-    SVG day/night icons (avoiding missing Tizen 5.0 font glyphs like fog) and a
-    single batched Open-Meteo request.
+    OKTO, FS1, TV BA) and keeps existing programme titles visible during
+    background EPG refreshes.
+  - Channel-colored bottom progress bars on both home cards and the full-screen
+    `OK`-toggled overlay (genre/year badge, hourglass remaining duration, up to
+    15 lines of description, `⏭` Up Next footer, and floating clock), plus a
+    clean Bratislava and 2-line World Weather sidebar with dual-line flags,
+    inline SVG day/night icons (avoiding missing Tizen 5.0 font glyphs like
+    fog), and a single batched Open-Meteo request.
   - Strict ES5 + Chromium 63 CSS compatibility verified by `npm run check`.
 
 ## Device & Platform Compatibility
@@ -177,7 +179,7 @@ resolvers, engines, and per-channel notes.
 | **Weather** | 3 | `ACCUWEATHER NOW`, `WEATHERNATION`, `FOX WEATHER` | 24/7 live HLS weather feeds. |
 | **Music** | 10 | `SENZI TV`, `ÓČKO` (3), `RETRO MUSIC TV`, `DELUXE` (3), `KRONEHIT TV`, `HITRADIO Ö3` | Direct HLS (`AVPlay` + `HLS.js` for split-audio feeds). |
 | **SK/CZ Regional & Kids** | 19 | `TV LUX`, `TV BA`, `CENTRAL`, `TV8`, `DUCKTV`, `TV NOE`, `TV NOE+`, regional SK/CZ stations | Direct HLS/DASH feeds. |
-| **German & Austrian** | 14 | `Das Erste`, `Tagesschau24`, `BR`, `WDR`, `NDR`, `hr`, `ARD-alpha`, `EURONEWS DE`, `DOKUSAT`, `ORF III`, `W24`, `R9`, `OKTO`, `FS1` | Official ARD/ORF/Austrian streams with live ARD/ORF/W24/DOKUSAT EPG. Some feeds are DACH geo-limited. |
+| **German & Austrian** | 14 | `Das Erste`, `Tagesschau24`, `BR`, `WDR`, `NDR`, `hr`, `ARD-alpha`, `EURONEWS DE`, `DOKUSAT`, `ORF III`, `W24`, `R9`, `OKTO`, `FS1` | Official ARD/ORF/Austrian streams with live ARD/ORF/W24/DOKUSAT/OKTO/FS1 EPG. Some feeds are DACH geo-limited. |
 
 ## Remote Controls
 
@@ -185,7 +187,7 @@ resolvers, engines, and per-channel notes.
 | --- | --- | --- |
 | **Arrow keys** | Move focus across the channel grid | `Up` / `Down`: previous / next channel |
 | **OK / Enter** | Play focused channel | Toggle programme overlay & upper-right clock |
-| **Back / Return** | Exit / leave input | Stop playback and return to channel grid |
+| **Back / Return** | Exit app | Stop playback and return to channel grid |
 | **Channel Up / Down** | Switch channel | Previous / next channel |
 | **Play / Pause / Stop** | | Pause, resume, or stop playback |
 | **Red / Green / Yellow** | Jump to `JOJ` / `JOJ24` / `JOJKRIMI` | Jump to `JOJ` / `JOJ24` / `JOJKRIMI` |

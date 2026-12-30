@@ -95,31 +95,23 @@ Primary guide source:
 https://iptv-epg.org/files/epg-cz.xml
 ```
 
-The guide currently covers many JOJ, Slovak, Czech, and CT channels. If a
-channel has no reliable guide mapping, Telka shows a live-broadcast fallback
-instead of an empty card.
+The guide currently covers many JOJ, Slovak, Czech, and international channels.
+If a channel has no reliable guide mapping, Telka shows a compact `LIVE`
+fallback instead of an empty card.
 
 Continuous live-service guide cards:
 
-- `ABC NEWS`, `ABC7 NEW YORK`, `ABC7 LOS ANGELES`,
-  `ABC 10 SAN DIEGO`, `ACCUWEATHER NOW`, `WEATHERNATION`,
-  `CBS NEWS`, `NBC NEWS NOW`, `NBC SPORTS NOW`,
-  `DATELINE 24/7`, `TODAY ALL DAY`, `RED BULL TV`,
-  `SKY NEWS`, `LOCAL 4+`, `DW`, `FRANCE 24`, `BLOOMBERG`,
-  `YAHOO FINANCE`, `EURONEWS`, `NHK WORLD`, `FOX WEATHER`, `FOX NEWS RADIO`,
-  `DUCKTV`, `ÓČKO`, `ÓČKO STAR`, `ÓČKO EXPRES`, `MŇAU TV`,
-  `YACHTING TV`, `DELUXE DANCE`, `DELUXE RAP`, `KRONEHIT TV`, `HITRADIO Ö3`,
-  `LOVE NATURE 4K`, `CURIOSITY NOW`, `DOCUMENTARY+`, `NATURETIME`, `WATERBEAR`,
-  `BLOOMBERG ORIGINALS`, `DOCUBAY TV`, `TERRA MATER WILD`, `AUTENTIC HISTORY`,
-  `ADVENTURE EARTH`, `VICE TV`, `GET.FACTUAL`, `COURT TV`, `CRIME 360`,
-  `LAW & CRIME`, `REUTERS TV`, `CBC NEWS`, `SCRIPPS NEWS`, `ABC NEWS AU`,
-  `EURONEWS DE`, `AFRICANEWS`, `ARIRANG TV`, `I24NEWS`, `WION`,
-  and the YouTube live entries are always-on streams in Telka.
-- These channels do not currently use a TV-local now/next endpoint. Telka fills
-  their cards with the live-service title and a `00:00 - 24:00` range so the
-  channel grid and switch overlay stay informative instead of blank.
-- The continuous card only fills missing programme data. If a real guide source
-  is added later for one of these channels, that source can override it.
+- Always-on international, documentary, weather, music, and YouTube live
+  channels without a dedicated schedule (e.g. `ABC NEWS`, `CBS NEWS`,
+  `NBC NEWS NOW`, `FRANCE 24`, `NHK WORLD`, `FOX WEATHER`, `LOVE NATURE 4K`,
+  `RED BULL TV`, `DUCKTV`, `KRONEHIT TV`, `HITRADIO Ö3`, etc.) use continuous
+  live-service cards with a `00:00 - 24:00` range (and no progress bar) so the
+  grid and switch overlay stay informative instead of blank.
+- The continuous card is a fallback only: channels that also have an XMLTV
+  mapping (`SKY NEWS`, `DW`, `BLOOMBERG`, `EURONEWS`, `ARIRANG TV`,
+  `AL JAZEERA`, `ÓČKO`, `ÓČKO STAR`, `ÓČKO EXPRES`, `MŇAU TV`) automatically
+  override the continuous label with their real programme title, time range,
+  progress bar, and Up Next data whenever `epg-cz.xml` has an active entry.
 - Telka loads programme data at startup and refreshes it lazily when returning
   to the channel grid or pressing `OK/Enter` during playback if the previous
   refresh is older than five minutes. Existing programme titles stay visible
@@ -212,15 +204,16 @@ Home screen:
 - Left/right: move across the current grid row.
 - Up/down: move to the previous or next grid row.
 - OK/Enter: play the focused channel.
-- Back/Return: stop playback or leave an active text field.
+- Back/Return: exit or stop playback.
 
 Playback:
 
+- OK/Enter: toggle the full-screen programme overlay and upper-right clock.
 - Channel Up: previous channel in Telka's list.
 - Channel Down: next channel in Telka's list.
 - Up: previous channel fallback during full-screen playback.
 - Down: next channel fallback during full-screen playback.
-- Back/Return: stop playback.
+- Back/Return: stop playback and return to the channel grid.
 - Media Play/Pause: pause or resume.
 - Media Stop: stop playback.
 

@@ -181,35 +181,6 @@ ORF III, W24, R9 AUSTRIA, OKTO, FS1 SALZBURG
 | FOX NEWS EVENT | YouTube live-page resolver plus Android player API | AVPlay | HLS if exposed | Watchlist entry for `https://www.youtube.com/@FoxNews/live`. Telka refreshes that live page through YouTube's `navigation/resolve_url` and `browse` endpoints at play time, then tries the discovered video IDs. On 2026-05-24 the page listed archived events with no HLS manifest, so Telka does not play their low-quality progressive MP4 fallbacks. |
 | FOX 11 LA | YouTube Android player API | AVPlay | 720p60 HLS | FOX Local Los Angeles 24/7 YouTube feed. Verified HLS manifest on 2026-05-24. |
 
-## Current Quality Audit
-
-Measured from live manifests during the May 2026 channel audit. These can
-change by provider, programme, rights, or region.
-
-| Channel group | Current maximum observed |
-| --- | --- |
-| JOJ, PLUS, JOJKRIMI, JOJ24 | 1080p DASH, about 5.5 Mbps |
-| MARKÍZA, DOMA, DAJTO | 640p HLS (AES-128), about 3.6 Mbps |
-| MARKÍZA KRIMI, MARKÍZA KLASIK | 576p HLS (AES-128), about 2.1 Mbps |
-| TA3 | 720p HLS, about 2.7 Mbps |
-| TV LUX | 720p HLS, about 3.7 Mbps |
-| TV BA | 1080p HLS, about 3.9 Mbps |
-| CENTRAL | 540p DASH |
-| TV8 | 360p HLS, about 1.0 Mbps |
-| STVR public live feeds | 480p HLS, about 1.7 Mbps when online |
-| CNN PRIMA | 360p HLS, about 0.7 Mbps |
-| TV NOE | 720p HLS, about 1.7 Mbps |
-| ABC WEATHER, CBS NEWS | 720p HLS |
-| ABC NEWS | 720p YouTube live HLS |
-| NBC NEWS NOW, DW, Das Erste, FRANCE 24, BLOOMBERG, NHK WORLD, YAHOO SPORTS | 1080p HLS |
-| EURONEWS | 720p HLS |
-| Tagesschau24 | 720p HLS |
-| YAHOO FINANCE | 720p HLS |
-| FOX WEATHER, FOX NEWS RADIO | 720p HLS |
-| YouTube trial feeds | 720p to 1080p HLS depending on broadcaster |
-| CT1, CT24, CT ART | 1080p HLS, about 6.4 Mbps |
-| CT2, CT SPORT, CT:D | blocked/off-air during the audit |
-
 ## YouTube Live Entries
 
 YouTube-backed channels (`ABC NEWS`, `ABC7 NEW YORK`, `ABC7 LOS ANGELES`,
@@ -262,9 +233,11 @@ TV-local now/next endpoint is available. This is a fallback only; real guide
 sources can override it later.
 
 Guide data loads on startup and refreshes lazily when the channel grid becomes
-visible after playback. If the previous refresh is less than five minutes old,
-Telka keeps the existing guide data and does not make another request. There is
-no background guide polling while watching a channel.
+visible after playback or when opening the `OK/Enter` overlay during playback.
+If the previous refresh is less than five minutes old, Telka keeps the existing
+guide data and does not make another request. Existing programme titles stay
+visible while fresh guide data reloads. There is no background guide polling
+while watching a channel.
 
 ## Adding Another Channel
 
