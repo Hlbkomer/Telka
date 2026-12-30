@@ -348,7 +348,7 @@
     }).join("");
 
     if (channelCount) {
-      channelCount.textContent = String(channelOrder.length);
+      channelCount.textContent = channelOrder.length + " channels";
     }
   }
 
