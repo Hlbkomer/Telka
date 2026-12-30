@@ -171,76 +171,162 @@
   }
 
   function weatherSvgWrap(body) {
-    return "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">" + body + "</svg>";
+    return "<svg viewBox=\"0 0 32 32\" fill=\"none\" aria-hidden=\"true\">" + body + "</svg>";
   }
 
   function weatherIconSvg(code, isDay) {
     var night = isDay === 0;
+    var sunPeek =
+      "<circle cx=\"21.5\" cy=\"11\" r=\"4.5\" fill=\"#fbbf24\"/>" +
+      "<circle cx=\"21.5\" cy=\"11\" r=\"3.1\" fill=\"#fde047\"/>" +
+      "<g stroke=\"#fbbf24\" stroke-width=\"1.8\" stroke-linecap=\"round\">" +
+      "<line x1=\"21.5\" y1=\"3.2\" x2=\"21.5\" y2=\"4.9\"/>" +
+      "<line x1=\"29.2\" y1=\"11\" x2=\"27.5\" y2=\"11\"/>" +
+      "<line x1=\"27\" y1=\"5.5\" x2=\"25.8\" y2=\"6.7\"/>" +
+      "<line x1=\"16\" y1=\"5.5\" x2=\"17.2\" y2=\"6.7\"/>" +
+      "<line x1=\"27\" y1=\"16.5\" x2=\"25.8\" y2=\"15.3\"/>" +
+      "</g>";
+    var moonPeek =
+      "<path d=\"M28.6 12.2A5.8 5.8 0 0 1 21 4.6a6 6 0 1 0 7.6 7.6z\" fill=\"#fde68a\"/>" +
+      "<path d=\"M27.4 4.2l.45 1.1 1.1.45-1.1.45-.45 1.1-.45-1.1-1.1-.45 1.1-.45z\" fill=\"#fef3c7\"/>";
+    var cloudMain =
+      "<path d=\"M9.2 24h13.8a4.7 4.7 0 0 0 .6-9.3A6.6 6.6 0 0 0 11 12.4a5.2 5.2 0 0 0-1.8 11.6z\" fill=\"#eef3f8\"/>" +
+      "<path d=\"M9.2 24h13.8a4.7 4.7 0 0 0 4.3-2.9c-1.4.8-3 1.1-4.8 1.1H9.4a4.8 4.8 0 0 1-4.2-2.5A5.2 5.2 0 0 0 9.2 24z\" fill=\"#c8d3e0\"/>";
+    var cloudHigh =
+      "<path d=\"M9 20h14a4.5 4.5 0 0 0 .6-8.9A6.3 6.3 0 0 0 11.3 8.9 5 5 0 0 0 9 20z\" fill=\"#e8eff6\"/>" +
+      "<path d=\"M9 20h14a4.5 4.5 0 0 0 4.1-2.7c-1.3.7-2.9 1-4.5 1H9.2a4.6 4.6 0 0 1-4-2.3A5 5 0 0 0 9 20z\" fill=\"#bfccdb\"/>";
+    var cloudStorm =
+      "<path d=\"M9 19.6h14a4.5 4.5 0 0 0 .6-8.9A6.3 6.3 0 0 0 11.3 8.5 5 5 0 0 0 9 19.6z\" fill=\"#9fb0c4\"/>" +
+      "<path d=\"M9 19.6h14a4.5 4.5 0 0 0 4.1-2.7c-1.3.7-2.9 1-4.5 1H9.2a4.6 4.6 0 0 1-4-2.3A5 5 0 0 0 9 19.6z\" fill=\"#75879c\"/>";
 
     if (code === 0) {
       if (night) {
-        return weatherSvgWrap("<path d=\"M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z\"/>");
-      }
-      return weatherSvgWrap(
-        "<circle cx=\"12\" cy=\"12\" r=\"4.2\"/>" +
-        "<line x1=\"12\" y1=\"2.5\" x2=\"12\" y2=\"5\"/>" +
-        "<line x1=\"12\" y1=\"19\" x2=\"12\" y2=\"21.5\"/>" +
-        "<line x1=\"2.5\" y1=\"12\" x2=\"5\" y2=\"12\"/>" +
-        "<line x1=\"19\" y1=\"12\" x2=\"21.5\" y2=\"12\"/>" +
-        "<line x1=\"5.3\" y1=\"5.3\" x2=\"7.1\" y2=\"7.1\"/>" +
-        "<line x1=\"16.9\" y1=\"16.9\" x2=\"18.7\" y2=\"18.7\"/>" +
-        "<line x1=\"18.7\" y1=\"5.3\" x2=\"16.9\" y2=\"7.1\"/>" +
-        "<line x1=\"7.1\" y1=\"16.9\" x2=\"5.3\" y2=\"18.7\"/>"
-      );
-    }
-    if (code === 1 || code === 2) {
-      if (night) {
         return weatherSvgWrap(
-          "<path d=\"M15.5 4.2a4.6 4.6 0 0 0 4.8 6.4 5 5 0 0 1-1.3 1.4\"/>" +
-          "<path d=\"M7.5 19h9a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 7.2 11a3.8 3.8 0 0 0 .3 8z\"/>"
+          "<path d=\"M24.2 19.5A9.2 9.2 0 1 1 12.5 7.8a7.4 7.4 0 0 0 11.7 11.7z\" fill=\"#fde68a\"/>" +
+          "<path d=\"M16.5 24.4a9.2 9.2 0 0 0 7.7-4.9 7.5 7.5 0 0 1-3.9 1.1 7.6 7.6 0 0 1-6.9-4.4 9.2 9.2 0 0 0 3.1 8.2z\" fill=\"#f59e0b\" opacity=\"0.35\"/>" +
+          "<path d=\"M23.5 6.2l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z\" fill=\"#fef3c7\"/>" +
+          "<circle cx=\"26.8\" cy=\"12.8\" r=\"1\" fill=\"#fde68a\" opacity=\"0.85\"/>"
         );
       }
       return weatherSvgWrap(
-        "<circle cx=\"15.5\" cy=\"8\" r=\"2.8\"/>" +
-        "<line x1=\"15.5\" y1=\"2.5\" x2=\"15.5\" y2=\"3.8\"/>" +
-        "<line x1=\"21\" y1=\"8\" x2=\"19.7\" y2=\"8\"/>" +
-        "<line x1=\"19.4\" y1=\"4.1\" x2=\"18.5\" y2=\"5\"/>" +
-        "<path d=\"M7 19h9.5a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 7.2 11a3.8 3.8 0 0 0-.2 8z\"/>"
+        "<circle cx=\"16\" cy=\"16\" r=\"6.4\" fill=\"#f59e0b\"/>" +
+        "<circle cx=\"16\" cy=\"16\" r=\"5.2\" fill=\"#fbbf24\"/>" +
+        "<circle cx=\"14.6\" cy=\"14.6\" r=\"2.4\" fill=\"#fef08a\" opacity=\"0.65\"/>" +
+        "<g stroke=\"#fbbf24\" stroke-width=\"2.2\" stroke-linecap=\"round\">" +
+        "<line x1=\"16\" y1=\"3.2\" x2=\"16\" y2=\"6.2\"/>" +
+        "<line x1=\"16\" y1=\"25.8\" x2=\"16\" y2=\"28.8\"/>" +
+        "<line x1=\"3.2\" y1=\"16\" x2=\"6.2\" y2=\"16\"/>" +
+        "<line x1=\"25.8\" y1=\"16\" x2=\"28.8\" y2=\"16\"/>" +
+        "<line x1=\"7\" y1=\"7\" x2=\"9.1\" y2=\"9.1\"/>" +
+        "<line x1=\"22.9\" y1=\"22.9\" x2=\"25\" y2=\"25\"/>" +
+        "<line x1=\"25\" y1=\"7\" x2=\"22.9\" y2=\"9.1\"/>" +
+        "<line x1=\"9.1\" y1=\"22.9\" x2=\"7\" y2=\"25\"/>" +
+        "</g>"
       );
     }
-    if (code === 3) {
-      return weatherSvgWrap("<path d=\"M7 18.5h10.2a3.8 3.8 0 0 0 .5-7.5A5.5 5.5 0 0 0 7.1 10a4.2 4.2 0 0 0-.1 8.5z\"/>");
+
+    if (code === 1 || code === 2) {
+      return weatherSvgWrap((night ? moonPeek : sunPeek) + cloudMain);
     }
+
+    if (code === 3) {
+      return weatherSvgWrap(
+        "<path d=\"M12.5 17.5h13a4.1 4.1 0 0 0 .5-8.1 5.6 5.6 0 0 0-10.7-1.9 4.5 4.5 0 0 0-2.8 10z\" fill=\"#7d90a8\"/>" +
+        cloudMain
+      );
+    }
+
     if (code === 45 || code === 48) {
       return weatherSvgWrap(
-        "<line x1=\"4\" y1=\"8\" x2=\"18\" y2=\"8\"/>" +
-        "<line x1=\"6\" y1=\"12.5\" x2=\"20\" y2=\"12.5\"/>" +
-        "<line x1=\"4\" y1=\"17\" x2=\"16\" y2=\"17\"/>"
+        "<path d=\"M9.4 18h13.2a4.2 4.2 0 0 0 .5-8.4 5.9 5.9 0 0 0-11.2-2A4.7 4.7 0 0 0 9.4 18z\" fill=\"#dce5ef\"/>" +
+        "<line x1=\"6\" y1=\"21.6\" x2=\"24.5\" y2=\"21.6\" stroke=\"#cbd5e1\" stroke-width=\"2.2\" stroke-linecap=\"round\"/>" +
+        "<line x1=\"8.5\" y1=\"25.2\" x2=\"26\" y2=\"25.2\" stroke=\"#94a3b8\" stroke-width=\"2.2\" stroke-linecap=\"round\"/>" +
+        "<line x1=\"6.5\" y1=\"28.6\" x2=\"21\" y2=\"28.6\" stroke=\"#64748b\" stroke-width=\"2.2\" stroke-linecap=\"round\"/>"
       );
     }
-    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
+
+    if (code >= 51 && code <= 55) {
       return weatherSvgWrap(
-        "<path d=\"M6.8 14.5h10.4a3.4 3.4 0 0 0 .4-6.8A5 5 0 0 0 7.9 6.9a3.8 3.8 0 0 0-1.1 7.6z\"/>" +
-        "<line x1=\"8.5\" y1=\"17.5\" x2=\"7.5\" y2=\"20.5\"/>" +
-        "<line x1=\"12.5\" y1=\"17.5\" x2=\"11.5\" y2=\"20.5\"/>" +
-        "<line x1=\"16.5\" y1=\"17.5\" x2=\"15.5\" y2=\"20.5\"/>"
+        cloudHigh +
+        "<g stroke=\"#7dd3fc\" stroke-width=\"2.1\" stroke-linecap=\"round\">" +
+        "<line x1=\"11.2\" y1=\"23.2\" x2=\"10.4\" y2=\"25.4\"/>" +
+        "<line x1=\"16.4\" y1=\"24.2\" x2=\"15.6\" y2=\"26.4\"/>" +
+        "<line x1=\"21.6\" y1=\"23.2\" x2=\"20.8\" y2=\"25.4\"/>" +
+        "</g>"
       );
     }
+
+    if (code === 56 || code === 57 || code === 66 || code === 67) {
+      return weatherSvgWrap(
+        cloudHigh +
+        "<g stroke=\"#38bdf8\" stroke-width=\"2.1\" stroke-linecap=\"round\">" +
+        "<line x1=\"11.4\" y1=\"22.8\" x2=\"10\" y2=\"26.6\"/>" +
+        "<line x1=\"21.4\" y1=\"22.8\" x2=\"20\" y2=\"26.6\"/>" +
+        "</g>" +
+        "<path d=\"M16 22.8l1.8 2.2-1.8 2.2-1.8-2.2z\" fill=\"#e0f2fe\"/>" +
+        "<circle cx=\"15.2\" cy=\"29\" r=\"1.2\" fill=\"#67e8f9\"/>"
+      );
+    }
+
+    if (code >= 80 && code <= 82) {
+      return weatherSvgWrap(
+        (night ? moonPeek : sunPeek) +
+        cloudHigh +
+        "<g stroke=\"#38bdf8\" stroke-width=\"2.2\" stroke-linecap=\"round\">" +
+        "<line x1=\"11.4\" y1=\"22.8\" x2=\"10\" y2=\"26.8\"/>" +
+        "<line x1=\"16.4\" y1=\"23.6\" x2=\"15\" y2=\"27.6\"/>" +
+        "<line x1=\"21.4\" y1=\"22.8\" x2=\"20\" y2=\"26.8\"/>" +
+        "</g>"
+      );
+    }
+
+    if (code >= 61 && code <= 65) {
+      return weatherSvgWrap(
+        cloudHigh +
+        "<g stroke=\"#38bdf8\" stroke-width=\"2.2\" stroke-linecap=\"round\">" +
+        "<line x1=\"10.2\" y1=\"22.6\" x2=\"8.6\" y2=\"27.2\"/>" +
+        "<line x1=\"14.6\" y1=\"23.8\" x2=\"13\" y2=\"28.4\"/>" +
+        "<line x1=\"19\" y1=\"22.6\" x2=\"17.4\" y2=\"27.2\"/>" +
+        "<line x1=\"23.4\" y1=\"23.8\" x2=\"21.8\" y2=\"28.4\"/>" +
+        "</g>"
+      );
+    }
+
     if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
       return weatherSvgWrap(
-        "<line x1=\"12\" y1=\"3\" x2=\"12\" y2=\"21\"/>" +
-        "<line x1=\"4.2\" y1=\"7.5\" x2=\"19.8\" y2=\"16.5\"/>" +
-        "<line x1=\"19.8\" y1=\"7.5\" x2=\"4.2\" y2=\"16.5\"/>" +
-        "<circle cx=\"12\" cy=\"12\" r=\"2\"/>"
+        cloudHigh +
+        "<g fill=\"#e0f2fe\">" +
+        "<circle cx=\"11\" cy=\"23.6\" r=\"1.5\"/>" +
+        "<circle cx=\"16.2\" cy=\"25.6\" r=\"1.6\"/>" +
+        "<circle cx=\"21.4\" cy=\"23.6\" r=\"1.5\"/>" +
+        "<circle cx=\"13.4\" cy=\"28.2\" r=\"1.3\" fill=\"#7dd3fc\"/>" +
+        "<circle cx=\"19\" cy=\"28.2\" r=\"1.3\" fill=\"#7dd3fc\"/>" +
+        "</g>"
       );
     }
+
+    if (code === 96 || code === 99) {
+      return weatherSvgWrap(
+        cloudStorm +
+        "<polygon points=\"17.2,19 12.6,25.2 16,25.2 14.4,30.2 20.6,23.2 17,23.2\" fill=\"#facc15\"/>" +
+        "<circle cx=\"10\" cy=\"24.2\" r=\"1.5\" fill=\"#e0f2fe\"/>" +
+        "<circle cx=\"22.8\" cy=\"24.4\" r=\"1.5\" fill=\"#e0f2fe\"/>" +
+        "<circle cx=\"21.2\" cy=\"28.2\" r=\"1.3\" fill=\"#bae6fd\"/>"
+      );
+    }
+
     if (code >= 95 && code <= 99) {
       return weatherSvgWrap(
-        "<path d=\"M6.8 14h10.4a3.4 3.4 0 0 0 .4-6.8A5 5 0 0 0 7.9 6.4a3.8 3.8 0 0 0-1.1 7.6z\"/>" +
-        "<polyline points=\"13 13.5 9.8 18 13.2 18 10.8 22\"/>"
+        cloudStorm +
+        "<polygon points=\"17.2,18.8 12.4,25.2 15.8,25.2 14.2,30.4 20.8,23 17.2,23\" fill=\"#facc15\"/>" +
+        "<g stroke=\"#38bdf8\" stroke-width=\"2\" stroke-linecap=\"round\">" +
+        "<line x1=\"10.4\" y1=\"22.6\" x2=\"9.2\" y2=\"26.2\"/>" +
+        "<line x1=\"22.6\" y1=\"22.6\" x2=\"21.4\" y2=\"26.2\"/>" +
+        "</g>"
       );
     }
-    return weatherSvgWrap("<circle cx=\"12\" cy=\"12\" r=\"2.5\"/>");
+
+    return weatherSvgWrap("<circle cx=\"16\" cy=\"16\" r=\"4\" fill=\"#94a3b8\"/>");
   }
 
   function formatTemp(value) {
