@@ -30,6 +30,10 @@ any stream your TV browser can't open.
 > channels, the Safari Cast feature, and the multi-engine player work anywhere,
 > and you can freely customize the channel list in `js/channels.js`.
 
+<p align="center">
+  <img src="docs/screenshot-home.jpg" alt="Telka 1920x1080 TV home screen showing the Slovak and Czech channel grid with live EPG and the Bratislava and world weather sidebar" width="100%" />
+</p>
+
 ```mermaid
 flowchart LR
   subgraph TV["Samsung Tizen 5.0 TV (Telka)"]
