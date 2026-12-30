@@ -31,7 +31,11 @@ stream your TV browser can't open.
 > customize the channel list in `js/channels.js`.
 
 <p align="center">
-  <img src="docs/screenshot-home.jpg" alt="Telka 1920x1080 TV home screen showing the Slovak and Czech channel grid with live EPG and the Bratislava and world weather sidebar" width="100%" />
+  <img src="docs/screenshot-home.jpg" alt="Telka 1920x1080 TV home screen showing the Slovak and Czech channel grid with live EPG, channel-colored progress bars, and the Bratislava and world weather sidebar" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshot-overlay.jpg" alt="Telka 1920x1080 full-screen playback OK overlay with channel-colored accent bar, metadata badge, hourglass remaining time, plot description, Up Next footer, and floating clock" width="100%" />
 </p>
 
 ```mermaid

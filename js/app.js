@@ -38,6 +38,9 @@
   var castBootPolled = false;
 
   function log(message) {
+    if (!eventLog) {
+      return;
+    }
     var stamp = new Date().toLocaleTimeString();
     var lines = (eventLog.textContent || "").split("\n").filter(Boolean);
     lines.push(stamp + "  " + message);

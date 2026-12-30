@@ -393,10 +393,17 @@
     }
 
     worldWeatherList.innerHTML = worldWeatherCities.map(function (city) {
+      var spaceIdx = city.label.indexOf(" ");
+      var flag = spaceIdx > 0 ? city.label.slice(0, spaceIdx) : "";
+      var name = spaceIdx > 0 ? city.label.slice(spaceIdx + 1) : city.label;
+
       return [
         "<div class=\"world-weather-row\" data-world-weather=\"", escapeHtml(city.key), "\">",
-        "<span class=\"world-city\">", escapeHtml(city.label), " ",
-        "<span class=\"world-time\">(--:--)</span></span>",
+        flag ? ("<span class=\"world-flag\" aria-hidden=\"true\">" + escapeHtml(flag) + "</span>") : "",
+        "<span class=\"world-city-col\">",
+        "<span class=\"world-city\">", escapeHtml(name), "</span>",
+        "<span class=\"world-time\">--:--</span>",
+        "</span>",
         "<span class=\"world-reading\"><span class=\"world-weather-icon\">",
         weatherIconSvg(null, 1), "</span>",
         "<span class=\"world-weather-temp\">--</span></span>",
@@ -417,7 +424,7 @@
       var timeNode = row && row.querySelector(".world-time");
 
       if (timeNode) {
-        timeNode.textContent = "(" + formatWorldTime(city, now) + ")";
+        timeNode.textContent = formatWorldTime(city, now);
       }
     });
   }

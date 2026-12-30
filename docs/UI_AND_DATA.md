@@ -40,16 +40,14 @@ tuned so wide logos do not touch the programme text.
 
 ## Sidebar
 
-The right sidebar is intentionally simple:
+The right sidebar is dedicated to time and weather (with the old System Log
+removed for a clean living-room look):
 
-- current Bratislava time and date
-- current Bratislava weather
-- weather detail rows:
-  - range
-  - humidity
-  - wind
-- world weather list with local city times
-- system log anchored at the bottom
+- large Bratislava time, date, and current weather card with a 3-column
+  horizontal stat strip (`Range`, `Humidity`, `Wind`)
+- full-height World Weather list with 2-line city rows (large dual-line flag
+  on the left, city name + local time stacked beside it, and aligned SVG
+  weather icon + temperature on the right)
 
 Current local weather uses Open-Meteo:
 
