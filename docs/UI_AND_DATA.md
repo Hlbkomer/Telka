@@ -32,10 +32,11 @@ while watching, Telka briefly shows:
   row for the upcoming show
 - an upper-right clock showing the current Bratislava time
 
-Both elements are non-focusable and disappear automatically after ~20 seconds.
-Pressing `OK/Enter` during playback also refreshes the programme guide if it is
-older than five minutes. The logo and text spacing were tuned so wide logos do
-not touch the programme text.
+Both elements are non-focusable and disappear automatically after ~20 seconds
+(or immediately when pressing `OK/Enter` again while visible).
+Pressing `OK/Enter` to open the overlay during playback also refreshes the
+programme guide if it is older than five minutes. The logo and text spacing were
+tuned so wide logos do not touch the programme text.
 
 ## Sidebar
 

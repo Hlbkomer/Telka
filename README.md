@@ -180,7 +180,7 @@ resolvers, engines, and per-channel notes.
 | Key | Home Screen | Full-Screen Playback |
 | --- | --- | --- |
 | **Arrow keys** | Move focus across the channel grid | `Up` / `Down`: previous / next channel |
-| **OK / Enter** | Play focused channel | Re-show programme overlay & upper-right clock |
+| **OK / Enter** | Play focused channel | Toggle programme overlay & upper-right clock |
 | **Back / Return** | Exit / leave input | Stop playback and return to channel grid |
 | **Channel Up / Down** | Switch channel | Previous / next channel |
 | **Play / Pause / Stop** | | Pause, resume, or stop playback |

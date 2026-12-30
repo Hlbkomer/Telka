@@ -558,7 +558,9 @@
       var castItem = player.getCurrentCastItem();
       var currentKey = player.getCurrentChannelKey();
       event.preventDefault();
-      if (castItem) {
+      if (channelOverlay && channelOverlay.classList.contains("is-visible")) {
+        hideChannelOverlay();
+      } else if (castItem) {
         showCastOverlay(castItem);
       } else if (currentKey) {
         showChannelOverlay(currentKey);
