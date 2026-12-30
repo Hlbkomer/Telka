@@ -1,4 +1,14 @@
-# Telka
+<div align="center">
+  <img src="safari-extension/web/images/icon-512.png" alt="Telka vintage CRT TV icon" width="150" />
+  <h1>Telka</h1>
+  <p><strong>Custom Samsung Tizen 5.0 TV live-streaming app + zero-daemon macOS Safari Cast extension</strong></p>
+  <p>
+    <img src="https://img.shields.io/badge/Samsung_TV-Tizen_5.0%2B-1428A0?style=flat-square&logo=samsung&logoColor=white" alt="Samsung Tizen 5.0+" />
+    <img src="https://img.shields.io/badge/Channels-119_Official_Free-2ea44f?style=flat-square" alt="119 Official Free Channels" />
+    <img src="https://img.shields.io/badge/Safari_Cast-macOS_14%2B_%E2%80%A2_0_MB_Idle-006CFF?style=flat-square&logo=safari&logoColor=white" alt="macOS Safari Cast" />
+    <img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="MIT License" />
+  </p>
+</div>
 
 Telka is a custom Samsung Tizen TV live-streaming web app (built for 2019
 Tizen 5.0 / Chromium 63 TVs such as the QE65Q60R) paired with a zero-daemon
@@ -9,6 +19,23 @@ browser and reject many modern HLS/DASH streams in native `AVPlay`. Telka
 solves both problems TV-locally with zero external proxy box required for its
 119 built-in official free channels — and adds 1-click casting from Safari for
 any stream your TV browser can't open.
+
+```mermaid
+flowchart LR
+  subgraph TV["Samsung Tizen 5.0 TV (Telka)"]
+    UI["119-Channel Grid, Live EPG & Weather Sidebar"]
+    UI --> AV["Hardware AVPlay (Direct HLS, DASH & YouTube Live)"]
+    UI --> HLS["Bundled HLS.js (Markíza AES-128 & CMAF/Split-Audio)"]
+    UI --> DASH["Bundled DASH.js (JOJ 1080p, AVPlay Audio-Mute Bypass)"]
+  end
+
+  subgraph MAC["macOS Safari (Zero-Daemon Cast)"]
+    EXT["Telka Cast Button (Scans Tab & Iframes)"] -- "telka-cast://wake" --> HOST["Telka Cast.app Swift Relay (0 MB Idle)"]
+  end
+
+  HOST -- "Samsung :8001 REST auto-launch" --> UI
+  HOST -- "LAN HLS/CORS relay" --> HLS
+```
 
 ## What Stands Out & What We Solved
 
