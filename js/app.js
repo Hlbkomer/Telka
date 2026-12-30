@@ -167,6 +167,7 @@
     }
     if (channelOverlay) {
       channelOverlay.classList.remove("is-visible");
+      channelOverlay.classList.remove("is-expanded");
       channelOverlay.setAttribute("aria-hidden", "true");
     }
     if (overlayClock) {
@@ -176,7 +177,7 @@
     overlayChannelKey = "";
   }
 
-  function showChannelOverlay(channelKey, timeoutMs) {
+  function showChannelOverlay(channelKey, timeoutMs, expanded) {
     var durationMs = typeof timeoutMs === "number" ? timeoutMs : 6000;
 
     if (!channelOverlay || !channels[channelKey]) {
@@ -185,6 +186,7 @@
 
     overlayChannelKey = channelKey;
     updateChannelOverlay(channelKey);
+    channelOverlay.classList.toggle("is-expanded", !!expanded);
     channelOverlay.classList.add("is-visible");
     channelOverlay.setAttribute("aria-hidden", "false");
     if (overlayClock) {
@@ -244,6 +246,7 @@
       overlayNext.hidden = true;
     }
 
+    channelOverlay.classList.remove("is-expanded");
     channelOverlay.classList.add("is-visible");
     channelOverlay.setAttribute("aria-hidden", "false");
     if (overlayClock) {
@@ -574,7 +577,7 @@
       } else if (castItem) {
         showCastOverlay(castItem);
       } else if (currentKey) {
-        showChannelOverlay(currentKey, 20000);
+        showChannelOverlay(currentKey, 20000, true);
         guide.refreshProgrammeGuideIfStale();
       }
       return;
