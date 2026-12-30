@@ -863,7 +863,7 @@ function renderHtml() {
           </div>
         </div>
         <div class="field">
-          <label for="referer">Referer (optional — auto-filled for webpages)</label>
+          <label for="referer">Referer (optional, auto-filled for webpages)</label>
           <input id="referer" type="url" placeholder="https://source-website.com/watch">
         </div>
         <label class="check">
@@ -1020,7 +1020,7 @@ function renderHtml() {
         return;
       }
       if (!titleInput.value.trim() && d.title) { titleInput.value = d.title; }
-      setMsg("Found " + d.streams.length + " stream(s) via " + d.method + " — click Play on one:");
+      setMsg("Found " + d.streams.length + " stream(s) via " + d.method + ". Click Play on one:");
       d.streams.forEach(function (s) {
         var row = document.createElement("div");
         row.className = "found-item";

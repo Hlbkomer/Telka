@@ -17,13 +17,13 @@ a 2019 Tizen 5.0 / Chromium 63 QE65Q60R) paired with a zero-daemon macOS
 Older Samsung Smart TVs struggle with modern streaming sites in the built-in
 browser and reject many modern HLS/DASH streams in native `AVPlay`. Telka
 solves both problems TV-locally with zero external proxy box required for its
-119 built-in official free channels — and adds 1-click casting from Safari for
+119 built-in official free channels, and adds 1-click casting from Safari for
 any stream your TV browser can't open.
 
 > **Slovak focus & geo-restrictions:** Telka was built primarily for **Slovak
 > users**. The pre-saved channel list prioritizes Slovak (and neighboring Czech,
-> German, and Austrian) broadcasters — including `JOJ`, `MARKÍZA`, `STVR`, `CT`,
-> `TA3`, `ARD`, and `ORF` — defaults the sidebar clock/weather to Bratislava,
+> German, and Austrian) broadcasters (including `JOJ`, `MARKÍZA`, `STVR`, `CT`,
+> `TA3`, `ARD`, and `ORF`), defaults the sidebar clock/weather to Bratislava,
 > and uses Czech/Slovak EPG feeds. **Several pre-saved channels are geo-limited**
 > by their broadcasters (e.g. to Slovakia, Czechia, or the DACH region) and
 > specific sports/film broadcasts may be rights-blocked online. The international
@@ -58,10 +58,10 @@ Grid (`display: grid`) and bundled `HLS.js` + `DASH.js` v3.2.2.
 | Device / Platform | Model Years | Engine | Status & Notes |
 | --- | --- | --- | --- |
 | **Samsung Tizen 5.0** | **2019** (R-series, e.g. Q60R/RU7100) | Chromium M63 | **Tested & verified.** All playback engines, UI layout, EPG, inline SVG weather, and `:8001` Cast auto-launch work. |
-| **Samsung Tizen 5.5 – 10.0** | **2020 – 2026** (T/A/B/C/D/F-series) | Chromium M69 – M130 | **Expected to work** (untested on newer hardware). `AVPlay`, ES5, CSS Grid, `HLS.js`, and `DASH.js` are supported. *Cast note:* Samsung restricted unauthenticated `:8001` app launch on some 2020+ firmware — if auto-launch does not open Telka automatically, open Telka on the TV first and casting/relaying still works over LAN. |
+| **Samsung Tizen 5.5 - 10.0** | **2020 - 2026** (T/A/B/C/D/F-series) | Chromium M69 - M130 | **Expected to work** (untested on newer hardware). `AVPlay`, ES5, CSS Grid, `HLS.js`, and `DASH.js` are supported. *Cast note:* Samsung restricted unauthenticated `:8001` app launch on some 2020+ firmware. If auto-launch does not open Telka automatically, open Telka on the TV first and casting/relaying still works over LAN. |
 | **Samsung Tizen 4.0** | **2018** (N-series) | Chromium M56 | **Partial / not recommended.** `AVPlay` is present, but Chromium M56 predates CSS Grid (added in M57), so the channel grid layout will not render properly without a flexbox fallback. |
-| **Samsung Tizen 2.4 – 3.0** | **2015 – 2017** (J/K/M-series) | Chromium M38 – M47 | **Not supported.** Lacks CSS Grid / CSS custom properties and ships outdated MSE and TLS root certificates. |
-| **Other Smart TVs** | LG webOS, Android/Google TV, Apple TV, Roku | — | **Not supported.** Requires Samsung Tizen `.wgt` packaging and `webapis.avplay`. |
+| **Samsung Tizen 2.4 - 3.0** | **2015 - 2017** (J/K/M-series) | Chromium M38 - M47 | **Not supported.** Lacks CSS Grid / CSS custom properties and ships outdated MSE and TLS root certificates. |
+| **Other Smart TVs** | LG webOS, Android/Google TV, Apple TV, Roku | n/a | **Not supported.** Requires Samsung Tizen `.wgt` packaging and `webapis.avplay`. |
 
 **TV installation requirements:** Developer Mode enabled in Samsung `Apps`,
 **Tizen Studio** CLI (`tizen` + `sdb`, available on macOS, Linux, and Windows),
@@ -91,10 +91,10 @@ and a Samsung/Tizen developer certificate profile.
     (`PLAYER_ERROR_NOT_SUPPORTED_FILE`), and iframe-injected players fail Tizen
     XHRs. Telka resolves the official embed playlist from the top-level widget
     and decrypts it in bundled `HLS.js` with `enableSoftwareAES: true`.
-  - **Separate-audio & CMAF/fMP4 HLS support:** Czech TV (`CT1`–`CT ART`),
+  - **Separate-audio & CMAF/fMP4 HLS support:** Czech TV (`CT1`-`CT ART`),
     ARD regional feeds (`BR`, `NDR`, `HR`, `ARD-ALPHA`), `NHK WORLD`,
     `DELUXE` music channels, `I24NEWS`, and `HITRADIO Ö3` use split audio or
-    fMP4 tracks that fail in `AVPlay` — Telka routes them through `HLS.js`
+    fMP4 tracks that fail in `AVPlay`. Telka routes them through `HLS.js`
     forced to the top rendition.
   - **Metadata-only YouTube Live resolver:** Uses a hidden opaque-origin
     sandboxed frame to query YouTube's player API (`ANDROID` client profile)
