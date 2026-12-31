@@ -683,7 +683,7 @@
     }
   };
   var channelOrder = [
-    // Slovak & Czech Main (JOJ, Markiza, STVR, CT)
+    // Slovak & Czech Main (JOJ, Markiza, STVR, TA3, CNN Prima, CT)
     "joj",
     "plus",
     "jojkrimi",
@@ -697,6 +697,8 @@
     "stvr2",
     "stvrsport",
     "stvr24",
+    "ta3",
+    "cnnprima",
     "ctd",
     "ct1",
     "ct2",
@@ -724,9 +726,7 @@
     "courttv",
     "crime360",
     "lawcrime",
-    // News (SK/CZ, US, International) & Business/Finance
-    "ta3",
-    "cnnprima",
+    // News (US, International) & Business/Finance
     "abcnews",
     "abc7ny",
     "abc7la",

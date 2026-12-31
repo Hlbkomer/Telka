@@ -172,10 +172,10 @@ resolvers, engines, and per-channel notes.
 
 | Group | Count | Highlights | Notes |
 | --- | --- | --- | --- |
-| **Slovak & Czech Main** | 19 | `JOJ`, `PLUS`, `JOJKRIMI`, `JOJ24`, `MARKÍZA` (5), `STVR` (4), `CT` (6) | 4 JOJ channels use your own free account in local `js/local-credentials.js` (1080p `DASH.js`); Markíza & CT use `HLS.js`; STVR uses `AVPlay`. Geo-limited to SK/CZ. |
+| **Slovak & Czech Main** | 21 | `JOJ`, `PLUS`, `JOJKRIMI`, `JOJ24`, `MARKÍZA` (5), `STVR` (4), `TA3`, `CNN PRIMA`, `CT` (6) | 4 JOJ channels use your own free account in local `js/local-credentials.js` (1080p `DASH.js`); Markíza & CT use `HLS.js`; STVR, TA3 & CNN PRIMA use `AVPlay`. Geo-limited to SK/CZ. |
 | **Sports** | 3 | `RED BULL TV`, `NBC SPORTS NOW`, `YACHTING TV` | Direct HLS / NBC Bento. |
 | **Documentaries & True Crime** | 16 | `LOVE NATURE 4K`, `NATURETIME`, `TERRA MATER WILD`, `CURIOSITY NOW`, `DOCUMENTARY+`, `VICE TV`, `DATELINE 24/7`, `COURT TV`, `LAW & CRIME` | Nature channels first, followed by science/history, general docs, and true crime. |
-| **News & Business** | 35 | `TA3`, `CNN PRIMA`, `ABC NEWS`, `CBS NEWS`, `NBC NEWS NOW`, `SKY NEWS`, `REUTERS TV`, `DW`, `FRANCE 24`, `EURONEWS`, `NHK WORLD`, `BLOOMBERG`, `YAHOO FINANCE` | Mix of direct HLS (`AVPlay`/`HLS.js`), NBC Bento, and YouTube Live. |
+| **News & Business** | 33 | `ABC NEWS`, `CBS NEWS`, `NBC NEWS NOW`, `SKY NEWS`, `REUTERS TV`, `DW`, `FRANCE 24`, `EURONEWS`, `NHK WORLD`, `BLOOMBERG`, `YAHOO FINANCE` | Mix of direct HLS (`AVPlay`/`HLS.js`), NBC Bento, and YouTube Live. |
 | **Weather** | 3 | `ACCUWEATHER NOW`, `WEATHERNATION`, `FOX WEATHER` | 24/7 live HLS weather feeds. |
 | **Music** | 10 | `SENZI TV`, `ÓČKO` (3), `RETRO MUSIC TV`, `DELUXE` (3), `KRONEHIT TV`, `HITRADIO Ö3` | Direct HLS (`AVPlay` + `HLS.js` for split-audio feeds). |
 | **SK/CZ Regional & Kids** | 19 | `TV LUX`, `TV BA`, `CENTRAL`, `TV8`, `DUCKTV`, `TV NOE`, `TV NOE+`, regional SK/CZ stations | Direct HLS/DASH feeds. |
