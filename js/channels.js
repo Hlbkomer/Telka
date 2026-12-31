@@ -988,7 +988,7 @@
     dateline: { mark: "DL", color: "#4c74b8", provider: "True Crime", quality: "1080p" },
     todayallday: { mark: "TAD", color: "#eb6b38", provider: "US News", quality: "1080p" },
     redbulltv: { mark: "RB", color: "#e01a52", provider: "Sports", quality: "1080p" },
-    lovenature: { mark: "LN", color: "#40c057", provider: "Docu", quality: "4K" },
+    lovenature: { mark: "LN", color: "#ff6c5a", provider: "Docu", quality: "4K" },
     curiositynow: { mark: "CN", color: "#f28522", provider: "Docu", quality: "1080p" },
     documentaryplus: { mark: "D+", color: "#9aa6b2", provider: "Docu", quality: "1080p" },
     naturetime: { mark: "NT", color: "#22a8d8", provider: "Docu", quality: "1080p" },
