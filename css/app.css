@@ -316,7 +316,7 @@ textarea {
   font-size: 18.5px;
   line-height: 1.44;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
+  -webkit-line-clamp: 3;
 }
 
 .channel-overlay.is-expanded .overlay-desc {
