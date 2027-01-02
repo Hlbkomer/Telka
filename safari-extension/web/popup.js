@@ -341,7 +341,9 @@ async function initPopup() {
           secondaryBtn.textContent = "Play this tab instead";
           secondaryBtn.hidden = false;
         }
-        renderAlternates();
+        if (sameTab) {
+          renderAlternates();
+        }
         updateExtrasVisibility();
       } catch (e) {}
       return;

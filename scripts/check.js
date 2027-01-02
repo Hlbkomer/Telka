@@ -83,4 +83,14 @@ if (/\binset\s*:/.test(appCss)) {
   throw new Error("css/app.css uses inset: which is unsupported on Tizen 5.0 / Chromium 63");
 }
 
+const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
+if (/<video\b[^>]*\bcontrols\b/i.test(indexHtml)) {
+  throw new Error("index.html <video> should not have controls attribute (causes Chromium startup scrubber flash)");
+}
+
+const popupJsPath = path.join(root, "safari-extension/web/popup.js");
+if (fs.existsSync(popupJsPath)) {
+  new Function(fs.readFileSync(popupJsPath, "utf8"));
+}
+
 console.log(`Telka checks passed (${channelOrder.length} channels).`);

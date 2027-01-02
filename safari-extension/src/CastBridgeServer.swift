@@ -103,8 +103,8 @@ private final class ProxySessionDelegate: NSObject, URLSessionDataDelegate, @unc
         completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
     ) {
         let taskId = dataTask.taskIdentifier
-        queue.async {
-            guard let transfer = self.transfers[taskId], !transfer.closed else {
+        queue.async { [weak self] in
+            guard let self = self, let transfer = self.transfers[taskId], !transfer.closed else {
                 completionHandler(.cancel)
                 return
             }
@@ -165,7 +165,12 @@ private final class ProxySessionDelegate: NSObject, URLSessionDataDelegate, @unc
             head += "\r\n"
 
             transfer.headersSent = true
-            transfer.connection.send(content: Data(head.utf8), completion: .contentProcessed { _ in })
+            transfer.connection.send(content: Data(head.utf8), completion: .contentProcessed { [weak self] sendError in
+                guard let self = self, sendError != nil else { return }
+                self.queue.async {
+                    transfer.cancelFromClient()
+                }
+            })
             completionHandler(.allow)
         }
     }
@@ -822,7 +827,7 @@ final class CastBridgeServer: @unchecked Sendable {
                 } else {
                     let wasPlaying = tvReportedPlayingCast
                     tvReportedPlayingCast = false
-                    if wasPlaying && currentCommandIsRelayed && (now - currentCommandCreatedAt) > 10 {
+                    if wasPlaying && (now - currentCommandCreatedAt) > 8 {
                         currentCommand = nil
                         currentCommandIsRelayed = false
                         lastProxyAt = 0

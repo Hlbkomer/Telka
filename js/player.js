@@ -406,6 +406,8 @@
     watchdogState = {
       kind: kind,
       requestId: requestId,
+      hasStarted: false,
+      startupTicks: 0,
       lastTime: -1,
       lastFrames: -1,
       stallTicks: 0,
@@ -453,7 +455,12 @@
         isVod = isFinite(dur) && dur > 60;
         frames = getDecodedFrameCount();
 
+        if (t > 0.1 || html5Video.readyState >= 3) {
+          st.hasStarted = true;
+        }
+
         if (st.lastTime >= 0 && Math.abs(t - st.lastTime) >= 0.05) {
+          st.hasStarted = true;
           dt = t - st.lastTime;
           if (!currentStreamInfo.manifestFps && st.lastFrames >= 0 && frames > st.lastFrames && dt >= 1.5 && dt <= 6.0) {
             df = frames - st.lastFrames;
@@ -469,12 +476,21 @@
           return;
         }
 
+        if (!st.hasStarted) {
+          st.lastTime = t;
+          st.lastFrames = frames;
+          st.startupTicks += 1;
+          if (st.startupTicks >= 6) {
+            clearPlaybackWatchdog();
+            schedulePlaybackRecovery("startup timed out", st.requestId, 0);
+          }
+          return;
+        }
+
         if (st.lastTime < 0) {
           st.lastTime = t;
           st.lastFrames = frames;
-          if (t === 0 && html5Video.readyState < 2) {
-            return;
-          }
+          return;
         }
 
         st.stallTicks += 1;
@@ -971,6 +987,9 @@
       } else {
         avplayStartTimer = null;
         log("AVPlay did not reach READY/PLAYING");
+        if (activeRecoveryContext && (activeRecoveryContext.kind === "cast" || recoveryAttempts > 0)) {
+          schedulePlaybackRecovery("AVPlay start timeout", requestId, 0);
+        }
       }
     }
 
@@ -1075,9 +1094,15 @@
     startPlaybackWatchdog("html5", requestId);
     html5Video.play()
       .then(function () {
+        if (requestId !== playbackRequestId) {
+          return;
+        }
         log("HTML5 video started");
       })
       .catch(function (error) {
+        if (requestId !== playbackRequestId) {
+          return;
+        }
         setPlaybackUi(false);
         log("HTML5 failed: " + error.message);
       });
@@ -1280,6 +1305,11 @@
         }
       } catch (error) {
         log("HLS.js level set failed: " + error.message);
+      }
+      if (resumeAt > 0) {
+        try {
+          html5Video.currentTime = resumeAt;
+        } catch (seekErr) {}
       }
       html5Video.play()
         .then(function () {

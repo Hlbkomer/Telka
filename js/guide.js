@@ -18,7 +18,6 @@
   var getText = Telka.net.getText;
   var getJson = Telka.net.getJson;
 
-  var guideState = document.getElementById("guide-state");
   var sidebarTime = document.getElementById("sidebar-time");
   var sidebarDate = document.getElementById("sidebar-date");
   var overlayClock = document.getElementById("overlay-clock");
@@ -1636,33 +1635,20 @@
     programmeGuideLoading = true;
     programmeGuideLastRefreshAt = Date.now();
 
-    if (guideState) {
-      guideState.textContent = "EPG ...";
-    }
-
     loadContinuousProgrammeGuides();
 
     getText(epgGuideUrl, function (xml) {
       try {
         parseProgrammeGuide(xml);
         hooks.onAllUpdated();
-        if (guideState) {
-          guideState.textContent = "EPG \u2713";
-        }
         log("Programme guide ready");
         loadLocalProgrammeGuides();
       } catch (error) {
-        if (guideState) {
-          guideState.textContent = "EPG !";
-        }
         log("Programme guide parse failed");
         loadLocalProgrammeGuides();
       }
       programmeGuideLoading = false;
     }, function (error) {
-      if (guideState) {
-        guideState.textContent = "EPG !";
-      }
       log("Programme guide unavailable: " + error.message);
       loadLocalProgrammeGuides();
       programmeGuideLoading = false;

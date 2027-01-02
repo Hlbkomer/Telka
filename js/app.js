@@ -11,7 +11,6 @@
   var player = Telka.player;
 
   var appShell = document.querySelector(".app-shell");
-  var eventLog = document.getElementById("event-log");
   var channelGrid = document.getElementById("channel-grid");
   var channelCount = document.getElementById("channel-count");
   var channelOverlay = document.getElementById("channel-overlay");
@@ -29,7 +28,6 @@
 
   var focusables = [];
   var focusIndex = 0;
-  var maxLogLines = 14;
   var channelOverlayTimer = null;
   var overlayChannelKey = "";
   var pendingOverlayChannelKey = "";
@@ -38,19 +36,7 @@
   var castPollTimer = null;
   var castBootPolled = false;
 
-  function log(message) {
-    if (!eventLog) {
-      return;
-    }
-    var stamp = new Date().toLocaleTimeString();
-    var lines = (eventLog.textContent || "").split("\n").filter(Boolean);
-    lines.push(stamp + "  " + message);
-    while (lines.length > maxLogLines) {
-      lines.shift();
-    }
-    eventLog.textContent = lines.join("\n");
-    eventLog.scrollTop = eventLog.scrollHeight;
-  }
+  function log() {}
 
   function channelMarkHtml(channelKey, ui, label) {
     return [
@@ -234,8 +220,9 @@
     channelOverlayTimer = window.setTimeout(hideChannelOverlay, durationMs);
   }
 
-  function showCastOverlay(item) {
+  function showCastOverlay(item, timeoutMs) {
     var subtitle;
+    var durationMs = typeof timeoutMs === "number" ? timeoutMs : 6000;
 
     if (!channelOverlay || !item) {
       return;
@@ -292,7 +279,7 @@
     if (channelOverlayTimer) {
       window.clearTimeout(channelOverlayTimer);
     }
-    channelOverlayTimer = window.setTimeout(hideChannelOverlay, 5200);
+    channelOverlayTimer = window.setTimeout(hideChannelOverlay, durationMs);
   }
 
   function applyCardProgress(card, channelKey, nowMs) {
@@ -609,7 +596,7 @@
       if (channelOverlay && channelOverlay.classList.contains("is-visible")) {
         hideChannelOverlay();
       } else if (castItem) {
-        showCastOverlay(castItem);
+        showCastOverlay(castItem, 10000);
       } else if (currentKey) {
         showChannelOverlay(currentKey, 20000, true);
         guide.refreshProgrammeGuideIfStale();
