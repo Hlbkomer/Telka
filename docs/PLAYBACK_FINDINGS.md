@@ -613,9 +613,8 @@ mid-stream freezes and improve playback visibility:
     pausing a cast stream on the TV never drops the Mac relay, while pressing
     `Back` on the TV stops the relay cleanly within 15 seconds.
 - **Live resolution & framerate overlay badge (`js/player.js`, `js/app.js`):**
-  - Tracks live video dimensions and frame rate across `AVPlay`
-    (`getCurrentStreamInfo()`), `HLS.js` (level attributes + `<video>`
-    dimensions), `DASH.js` (bitrate info + `<video>` dimensions), and
-    HTML5 `<video>` (measuring `totalVideoFrames` / `webkitDecodedFrameCount`
-    per media-time delta when manifests omit `FRAME-RATE`), updating the
-    overlay pill live (`WIDTH×HEIGHT · XX fps`).
+  - Displays static reported video dimensions and standard broadcast frame rate
+    (`WIDTH×HEIGHT · XX fps`, or `WIDTH×HEIGHT` when FPS is not advertised)
+    across `AVPlay` (`getCurrentStreamInfo()`), `HLS.js` (manifest `FRAME-RATE`
+    + `<video>` dimensions), `DASH.js` (MPD `frameRate` + bitrate info), and
+    YouTube Live (`FRAME-RATE`), without fluctuating live frame counting.

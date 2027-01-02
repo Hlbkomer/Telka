@@ -38,7 +38,7 @@
   var playbackWatchdogTimer = null;
   var watchdogState = null;
   var pendingResumeTime = 0;
-  var currentStreamInfo = { width: 0, height: 0, fps: 0, manifestFps: false };
+  var currentStreamInfo = { width: 0, height: 0, fps: 0 };
 
   var tivioApiKey = "AIzaSyB02udgMkNLADkLJ_w5YNBMR2VR1WHfusI";
   var tivioTenantId = "XEpbY0V54AE34rFO7dB2-i9m04";
@@ -245,37 +245,46 @@
     return Math.round(val);
   }
 
-  function snapMeasuredFps(rawFps) {
-    var standards = [24, 25, 30, 50, 60];
-    var i;
+  function extractDashVideoFps(mpd) {
+    var periods = (mpd && mpd.Period_asArray) || [];
+    var byHeight = {};
+    var fallback = 0;
+    var p;
+    var a;
+    var r;
+    var sets;
+    var set;
+    var reps;
+    var rep;
+    var isVideo;
+    var fps;
 
-    if (!isFinite(rawFps) || rawFps < 10 || rawFps > 240) {
-      return 0;
-    }
-    for (i = 0; i < standards.length; i += 1) {
-      if (Math.abs(rawFps - standards[i]) <= 1.6) {
-        return standards[i];
-      }
-    }
-    return Math.round(rawFps);
-  }
-
-  function getDecodedFrameCount() {
-    var quality;
-
-    try {
-      if (html5Video.getVideoPlaybackQuality) {
-        quality = html5Video.getVideoPlaybackQuality();
-        if (quality && typeof quality.totalVideoFrames === "number") {
-          return quality.totalVideoFrames;
+    for (p = 0; p < periods.length; p += 1) {
+      sets = (periods[p] && periods[p].AdaptationSet_asArray) || [];
+      for (a = 0; a < sets.length; a += 1) {
+        set = sets[a] || {};
+        reps = set.Representation_asArray || [];
+        isVideo = String(set.contentType || set.mimeType || "").indexOf("video") > -1 ||
+          (reps[0] && (String(reps[0].mimeType || "").indexOf("video") > -1 || reps[0].width || reps[0].height));
+        if (!isVideo) {
+          continue;
+        }
+        for (r = 0; r < reps.length; r += 1) {
+          rep = reps[r] || {};
+          fps = parseFrameRateValue(rep.frameRate || set.frameRate || set.maxFrameRate);
+          if (fps > 0) {
+            if (!fallback) {
+              fallback = fps;
+            }
+            if (rep.height) {
+              byHeight[String(rep.height)] = fps;
+            }
+          }
         }
       }
-    } catch (error) {}
-
-    if (typeof html5Video.webkitDecodedFrameCount === "number") {
-      return html5Video.webkitDecodedFrameCount;
     }
-    return 0;
+
+    return { byHeight: byHeight, fallback: fallback };
   }
 
   function getStreamInfo() {
@@ -288,39 +297,29 @@
 
   function resetStreamInfo() {
     if (currentStreamInfo.width || currentStreamInfo.height || currentStreamInfo.fps) {
-      currentStreamInfo = { width: 0, height: 0, fps: 0, manifestFps: false };
+      currentStreamInfo = { width: 0, height: 0, fps: 0 };
       hooks.onStreamInfoChanged(getStreamInfo());
     } else {
-      currentStreamInfo = { width: 0, height: 0, fps: 0, manifestFps: false };
+      currentStreamInfo = { width: 0, height: 0, fps: 0 };
     }
   }
 
-  function updateStreamInfo(width, height, fps, fromManifest) {
+  function updateStreamInfo(width, height, fps) {
     var nextWidth = (typeof width === "number" && width > 0) ? Math.round(width) : currentStreamInfo.width;
     var nextHeight = (typeof height === "number" && height > 0) ? Math.round(height) : currentStreamInfo.height;
-    var nextFps = currentStreamInfo.fps;
-    var nextManifestFps = currentStreamInfo.manifestFps;
     var parsedFps = parseFrameRateValue(fps);
-
-    if (parsedFps > 0 && (fromManifest || !currentStreamInfo.manifestFps)) {
-      nextFps = parsedFps;
-      if (fromManifest) {
-        nextManifestFps = true;
-      }
-    }
+    var nextFps = parsedFps > 0 ? parsedFps : currentStreamInfo.fps;
 
     if (nextWidth === currentStreamInfo.width &&
         nextHeight === currentStreamInfo.height &&
-        nextFps === currentStreamInfo.fps &&
-        nextManifestFps === currentStreamInfo.manifestFps) {
+        nextFps === currentStreamInfo.fps) {
       return;
     }
 
     currentStreamInfo = {
       width: nextWidth,
       height: nextHeight,
-      fps: nextFps,
-      manifestFps: nextManifestFps
+      fps: nextFps
     };
     hooks.onStreamInfoChanged(getStreamInfo());
   }
@@ -329,7 +328,7 @@
     var w = html5Video.videoWidth || 0;
     var h = html5Video.videoHeight || 0;
     if (w > 0 && h > 0) {
-      updateStreamInfo(w, h, 0, false);
+      updateStreamInfo(w, h, 0);
     }
   }
 
@@ -409,7 +408,6 @@
       hasStarted: false,
       startupTicks: 0,
       lastTime: -1,
-      lastFrames: -1,
       stallTicks: 0,
       healthyTicks: 0,
       bufferingSince: 0
@@ -420,9 +418,6 @@
       var t;
       var dur;
       var isVod;
-      var frames;
-      var dt;
-      var df;
       var avState;
       var now;
 
@@ -433,7 +428,6 @@
       if (userPaused) {
         st.stallTicks = 0;
         st.bufferingSince = 0;
-        st.lastFrames = -1;
         return;
       }
 
@@ -453,7 +447,6 @@
         t = html5Video.currentTime || 0;
         dur = html5Video.duration;
         isVod = isFinite(dur) && dur > 60;
-        frames = getDecodedFrameCount();
 
         if (t > 0.1 || html5Video.readyState >= 3) {
           st.hasStarted = true;
@@ -461,13 +454,7 @@
 
         if (st.lastTime >= 0 && Math.abs(t - st.lastTime) >= 0.05) {
           st.hasStarted = true;
-          dt = t - st.lastTime;
-          if (!currentStreamInfo.manifestFps && st.lastFrames >= 0 && frames > st.lastFrames && dt >= 1.5 && dt <= 6.0) {
-            df = frames - st.lastFrames;
-            updateStreamInfo(0, 0, snapMeasuredFps(df / dt), false);
-          }
           st.lastTime = t;
-          st.lastFrames = frames;
           st.stallTicks = 0;
           st.healthyTicks += 1;
           if (st.healthyTicks >= 15) {
@@ -478,7 +465,6 @@
 
         if (!st.hasStarted) {
           st.lastTime = t;
-          st.lastFrames = frames;
           st.startupTicks += 1;
           if (st.startupTicks >= 6) {
             clearPlaybackWatchdog();
@@ -489,7 +475,6 @@
 
         if (st.lastTime < 0) {
           st.lastTime = t;
-          st.lastFrames = frames;
           return;
         }
 
@@ -877,9 +862,9 @@
         matchExtraInfoValue(extra, "framerate") || matchExtraInfoValue(extra, "FrameRate");
       fpsNum = parseFrameRateValue(fpsRaw);
       if (width && height) {
-        updateStreamInfo(parseInt(width, 10), parseInt(height, 10), fpsNum, fpsNum > 0);
+        updateStreamInfo(parseInt(width, 10), parseInt(height, 10), fpsNum);
       } else if (fpsNum > 0) {
-        updateStreamInfo(0, 0, fpsNum, true);
+        updateStreamInfo(0, 0, fpsNum);
       }
       bitrate = usableInfoNumber(matchExtraInfoNumber(extra, "Bit_rate") || matchExtraInfoNumber(extra, "bit_rate") || matchExtraInfoNumber(extra, "bitrate"));
       bitrateLabel = bitrate ? "stream-info bitrate " : "event bitrate ";
@@ -1352,7 +1337,7 @@
 
       if (hlsPlayer === player) {
         if (levelInfo && (levelInfo.width || levelInfo.height || levelFps)) {
-          updateStreamInfo(levelInfo.width || 0, levelInfo.height || 0, levelFps, !!levelFps);
+          updateStreamInfo(levelInfo.width || 0, levelInfo.height || 0, levelFps);
         }
         logHlsOnce("level", "HLS.js level loaded: " + levelLabel + (levelInfo && levelInfo.height ? " " + levelInfo.height + "p" : ""));
       }
@@ -1364,7 +1349,7 @@
         var info = idx > -1 && player.levels ? player.levels[idx] : null;
         var fps = info && ((info.attrs && info.attrs["FRAME-RATE"]) || info.frameRate || 0);
         if (hlsPlayer === player && info) {
-          updateStreamInfo(info.width || 0, info.height || 0, fps, !!fps);
+          updateStreamInfo(info.width || 0, info.height || 0, fps);
         }
       });
     }
@@ -1477,6 +1462,7 @@
       QUALITY_CHANGE_RENDERED: "qualityChangeRendered"
     };
     var lastQualityIndex = -1;
+    var dashFpsInfo = { byHeight: {}, fallback: 0 };
     var mediaLog = {
       playing: false,
       manifest: false,
@@ -1611,8 +1597,12 @@
       }
     };
 
-    bindDashEvent(events.MANIFEST_LOADED, function () {
+    bindDashEvent(events.MANIFEST_LOADED, function (event) {
       if (dashPlayer === player) {
+        dashFpsInfo = extractDashVideoFps(event && event.data);
+        if (dashFpsInfo.fallback) {
+          updateStreamInfo(0, 0, dashFpsInfo.fallback);
+        }
         logDashOnce("manifest", "DASH.js manifest loaded");
       }
     });
@@ -1650,7 +1640,8 @@
         info = null;
       }
       if (info && (info.width || info.height)) {
-        updateStreamInfo(info.width || 0, info.height || 0, info.frameRate || 0, !!info.frameRate);
+        var repFps = info.frameRate || (info.height && dashFpsInfo.byHeight[String(info.height)]) || dashFpsInfo.fallback || 0;
+        updateStreamInfo(info.width || 0, info.height || 0, repFps);
       }
       log("DASH.js quality: " + (qualityIndex > -1 ? qualityIndex : "?") + describeDashQuality(info));
     });
@@ -2190,7 +2181,7 @@
       if (status && status.variantResolution) {
         var resParts = String(status.variantResolution).split("x");
         if (resParts.length === 2) {
-          updateStreamInfo(parseInt(resParts[0], 10), parseInt(resParts[1], 10), status.variantFrameRate || 0, !!status.variantFrameRate);
+          updateStreamInfo(parseInt(resParts[0], 10), parseInt(resParts[1], 10), status.variantFrameRate || 0);
         }
         details = ": " + status.variantResolution;
         if (status.variantFrameRate) {
