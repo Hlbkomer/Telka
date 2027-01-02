@@ -85,10 +85,14 @@ flowchart LR
     YouTube streams and send them full-screen to the TV in 1 click.
   - **0 MB when idle (no LaunchAgent):** wakes a silent accessory Swift host
     app (`Telka Cast.app`) on demand via `telka-cast://wake`, holds a
-    `ProcessInfo.beginActivity` assertion to prevent macOS App Nap / `.appex`
-    suspension mid-stream, relays `Referer` / `Origin` / CORS-locked HLS
-    playlists and segments over LAN, auto-launches Telka via Samsung's `:8001`
+    `ProcessInfo.beginActivity` assertion (`.userInitiated` to prevent macOS
+    idle sleep / App Nap mid-stream), streams binary segments and MP4s directly
+    with upstream retries over LAN, auto-launches Telka via Samsung's `:8001`
     REST API, and auto-quits once you stop watching.
+  - **Mid-stream stall watchdog & auto-recovery:** monitors `HLS.js`,
+    `DASH.js`, HTML5 `<video>`, and `AVPlay` playback progress, jumps small MSE
+    buffer gaps, recovers from transient network/media errors, and reconnects
+    automatically (resuming seekable VOD cast videos near the last timestamp).
   - Re-clicking the toolbar icon while a stream is already playing on the TV
     shows **Stop TV** (and **Play this tab instead** on a different video tab)
     without interrupting active playback.

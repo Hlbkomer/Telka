@@ -21,6 +21,7 @@
   var avplayLastInfoSignature = "";
   var avplayLastBitrate = "";
   var hlsPlayer = null;
+  var hlsNetworkRetryTimer = null;
   var dashPlayer = null;
   var externalFrameActive = false;
   var youtubeResolverFrame = null;
@@ -30,6 +31,13 @@
   var currentChannelIndex = 0;
   var currentChannelKey = "";
   var currentCastItem = null;
+  var userPaused = false;
+  var activeRecoveryContext = null;
+  var recoveryAttempts = 0;
+  var recoveryTimer = null;
+  var playbackWatchdogTimer = null;
+  var watchdogState = null;
+  var pendingResumeTime = 0;
 
   var tivioApiKey = "AIzaSyB02udgMkNLADkLJ_w5YNBMR2VR1WHfusI";
   var tivioTenantId = "XEpbY0V54AE34rFO7dB2-i9m04";
@@ -97,6 +105,10 @@
   }
 
   function destroyHlsPlayer() {
+    if (hlsNetworkRetryTimer) {
+      window.clearTimeout(hlsNetworkRetryTimer);
+      hlsNetworkRetryTimer = null;
+    }
     if (!hlsPlayer) {
       return;
     }
@@ -177,6 +189,241 @@
     }
   }
 
+  function clearPlaybackWatchdog() {
+    if (playbackWatchdogTimer) {
+      window.clearInterval(playbackWatchdogTimer);
+      playbackWatchdogTimer = null;
+    }
+    watchdogState = null;
+  }
+
+  function clearRecoveryTimer() {
+    if (recoveryTimer) {
+      window.clearTimeout(recoveryTimer);
+      recoveryTimer = null;
+    }
+  }
+
+  function resetRecoveryState() {
+    clearRecoveryTimer();
+    recoveryAttempts = 0;
+    pendingResumeTime = 0;
+  }
+
+  function nudgeHtml5BufferGap() {
+    var buffered;
+    var t;
+    var i;
+    var start;
+
+    try {
+      buffered = html5Video.buffered;
+      t = html5Video.currentTime || 0;
+      if (!buffered || !buffered.length) {
+        return false;
+      }
+      for (i = 0; i < buffered.length; i += 1) {
+        start = buffered.start(i);
+        if (start > t && (start - t) <= 5.0) {
+          html5Video.currentTime = start + 0.1;
+          try {
+            html5Video.play();
+          } catch (playErr) {
+            // Play promise rejections are harmless during gap jumps.
+          }
+          log("Jumped MSE buffer gap to " + (start + 0.1).toFixed(1) + "s");
+          return true;
+        }
+      }
+    } catch (error) {
+      // Ignore buffered-range inspection errors on older engines.
+    }
+    return false;
+  }
+
+  function schedulePlaybackRecovery(reason, requestId, resumeAtTime) {
+    var delays = [1500, 3000, 5000, 8000, 10000];
+    var delayMs;
+    var ctx = activeRecoveryContext;
+
+    if (requestId !== playbackRequestId || userPaused || !ctx) {
+      return;
+    }
+    if (recoveryTimer) {
+      return;
+    }
+    if (recoveryAttempts >= delays.length) {
+      log("Stream recovery limit reached (" + reason + ")");
+      setPlaybackUi(false);
+      return;
+    }
+
+    delayMs = delays[recoveryAttempts];
+    recoveryAttempts += 1;
+    pendingResumeTime = (typeof resumeAtTime === "number" && isFinite(resumeAtTime) && resumeAtTime > 5)
+      ? Math.max(0, resumeAtTime - 2)
+      : 0;
+    log("Recovering stream (" + reason + "), attempt " + recoveryAttempts);
+
+    recoveryTimer = window.setTimeout(function () {
+      recoveryTimer = null;
+      if (requestId !== playbackRequestId || userPaused || !activeRecoveryContext) {
+        return;
+      }
+      if (activeRecoveryContext.kind === "channel") {
+        startChannelPlayback(activeRecoveryContext.channelKey, true);
+      } else if (activeRecoveryContext.kind === "cast") {
+        startCastPlayback(activeRecoveryContext.item, true);
+      }
+    }, delayMs);
+  }
+
+  function startPlaybackWatchdog(kind, requestId) {
+    clearPlaybackWatchdog();
+    watchdogState = {
+      kind: kind,
+      requestId: requestId,
+      lastTime: -1,
+      stallTicks: 0,
+      healthyTicks: 0,
+      bufferingSince: 0
+    };
+
+    playbackWatchdogTimer = window.setInterval(function () {
+      var st = watchdogState;
+      var t;
+      var dur;
+      var isVod;
+      var avState;
+      var now;
+
+      if (!st || st.requestId !== playbackRequestId) {
+        clearPlaybackWatchdog();
+        return;
+      }
+      if (userPaused) {
+        st.stallTicks = 0;
+        st.bufferingSince = 0;
+        return;
+      }
+
+      if (st.kind === "html5") {
+        if (html5Video.ended) {
+          clearPlaybackWatchdog();
+          return;
+        }
+        if (html5Video.paused && html5Video.readyState >= 2) {
+          try {
+            html5Video.play();
+          } catch (playErr) {
+            // Ignore autoplay promise rejection during stall nudge.
+          }
+        }
+        t = html5Video.currentTime || 0;
+        dur = html5Video.duration;
+        isVod = isFinite(dur) && dur > 60;
+
+        if (st.lastTime >= 0 && Math.abs(t - st.lastTime) >= 0.05) {
+          st.lastTime = t;
+          st.stallTicks = 0;
+          st.healthyTicks += 1;
+          if (st.healthyTicks >= 15) {
+            recoveryAttempts = 0;
+          }
+          return;
+        }
+
+        if (st.lastTime < 0) {
+          st.lastTime = t;
+          if (t === 0 && html5Video.readyState < 2) {
+            return;
+          }
+        }
+
+        st.stallTicks += 1;
+        st.healthyTicks = 0;
+
+        if (st.stallTicks === 2) {
+          log("Playback stalled (6s), nudging");
+          if (!nudgeHtml5BufferGap()) {
+            if (hlsPlayer) {
+              try {
+                hlsPlayer.startLoad();
+              } catch (hlsErr) {}
+            } else if (dashPlayer && t > 0) {
+              try {
+                html5Video.currentTime = t + 0.25;
+              } catch (dashErr) {}
+            }
+            try {
+              html5Video.play();
+            } catch (err2) {}
+          }
+          return;
+        }
+
+        if (st.stallTicks === 3 && hlsPlayer) {
+          log("Playback still stalled (9s), recovering HLS media");
+          try {
+            hlsPlayer.recoverMediaError();
+            html5Video.play();
+          } catch (err3) {}
+          return;
+        }
+
+        if (st.stallTicks >= 4) {
+          clearPlaybackWatchdog();
+          schedulePlaybackRecovery("video stalled", st.requestId, isVod ? t : 0);
+        }
+        return;
+      }
+
+      if (st.kind === "avplay") {
+        if (!avplayStarted) {
+          return;
+        }
+        avState = getAvplayState();
+        if (avState === "PAUSED") {
+          st.stallTicks = 0;
+          st.bufferingSince = 0;
+          return;
+        }
+        now = Date.now();
+        if (st.bufferingSince && (now - st.bufferingSince) >= 15000) {
+          clearPlaybackWatchdog();
+          schedulePlaybackRecovery("AVPlay buffering stuck", st.requestId, 0);
+          return;
+        }
+        try {
+          t = webapis.avplay.getCurrentTime();
+        } catch (timeErr) {
+          return;
+        }
+        if (typeof t === "number" && t > 0) {
+          if (st.lastTime >= 0 && Math.abs(t - st.lastTime) >= 50) {
+            st.lastTime = t;
+            st.stallTicks = 0;
+            st.healthyTicks += 1;
+            if (st.healthyTicks >= 15) {
+              recoveryAttempts = 0;
+            }
+            return;
+          }
+          if (st.lastTime < 0) {
+            st.lastTime = t;
+            return;
+          }
+          st.stallTicks += 1;
+          st.healthyTicks = 0;
+          if (st.stallTicks >= 5) {
+            clearPlaybackWatchdog();
+            schedulePlaybackRecovery("AVPlay stalled", st.requestId, 0);
+          }
+        }
+      }
+    }, 3000);
+  }
+
   function logHtml5VideoInfo(reason) {
     var width = html5Video.videoWidth || 0;
     var height = html5Video.videoHeight || 0;
@@ -237,7 +484,11 @@
     var hadAvplay = isActiveAvplayState(getAvplayState());
 
     playbackRequestId += 1;
+    userPaused = false;
+    activeRecoveryContext = null;
     currentCastItem = null;
+    clearPlaybackWatchdog();
+    resetRecoveryState();
     if (youtubeResolverCleanup) {
       youtubeResolverCleanup();
     }
@@ -250,6 +501,7 @@
       logHtml5VideoInfo("before stop");
     }
     html5Video.oncanplay = null;
+    html5Video.onloadedmetadata = null;
     html5Video.onplaying = null;
     html5Video.onwaiting = null;
     html5Video.onerror = null;
@@ -274,11 +526,13 @@
       try {
         var state = webapis.avplay.getState();
         if (state === "PLAYING") {
+          userPaused = true;
           webapis.avplay.pause();
           log("Paused");
           return;
         }
         if (state === "PAUSED") {
+          userPaused = false;
           webapis.avplay.play();
           log("Resumed");
           return;
@@ -290,9 +544,11 @@
 
     if (html5Video.style.display === "block" || hlsPlayer || dashPlayer) {
       if (html5Video.paused) {
+        userPaused = false;
         html5Video.play();
         log("Resumed");
       } else {
+        userPaused = true;
         html5Video.pause();
         log("Paused");
       }
@@ -309,6 +565,9 @@
         if (isStale()) {
           return;
         }
+        if (watchdogState && watchdogState.kind === "avplay") {
+          watchdogState.bufferingSince = Date.now();
+        }
         log("Buffering started");
       },
       onbufferingprogress: function (percent) {
@@ -319,6 +578,9 @@
       onbufferingcomplete: function () {
         if (isStale()) {
           return;
+        }
+        if (watchdogState && watchdogState.kind === "avplay") {
+          watchdogState.bufferingSince = 0;
         }
         setPlaybackUi(true);
         log("Buffering complete");
@@ -345,6 +607,7 @@
         if (isStale()) {
           return;
         }
+        clearPlaybackWatchdog();
         setPlaybackUi(false);
         log("Stream completed");
       },
@@ -352,8 +615,13 @@
         if (isStale()) {
           return;
         }
-        setPlaybackUi(false);
         log("AVPlay error: " + eventType);
+        clearPlaybackWatchdog();
+        if (avplayStarted && activeRecoveryContext) {
+          schedulePlaybackRecovery("AVPlay " + eventType, requestId, 0);
+          return;
+        }
+        setPlaybackUi(false);
       },
       ondrmevent: function (drmEvent, drmData) {
         if (isStale()) {
@@ -495,6 +763,7 @@
       clearAvplayStartWatchdog();
       setPlaybackUi(true);
       log("AVPlay started: " + reason);
+      startPlaybackWatchdog("avplay", typeof requestId === "number" ? requestId : playbackRequestId);
       scheduleAvplayInfoProbe("after start", 5000);
       scheduleAvplayInfoProbe("settled", 15000);
       return true;
@@ -611,12 +880,36 @@
   }
 
   function playWithHtml5(url, label) {
+    var requestId = playbackRequestId;
+    var resumeAt = pendingResumeTime;
+
+    pendingResumeTime = 0;
+    clearPlaybackWatchdog();
     destroyHlsPlayer();
     destroyDashPlayer();
     closeExternalFramePlayer();
     setPlaybackUi(true);
     html5Video.style.display = "block";
+    html5Video.onloadedmetadata = function () {
+      if (requestId !== playbackRequestId) {
+        return;
+      }
+      if (resumeAt > 0 && isFinite(html5Video.duration) && html5Video.duration > resumeAt + 5) {
+        try {
+          html5Video.currentTime = resumeAt;
+        } catch (seekErr) {}
+      }
+    };
+    html5Video.onerror = function () {
+      var error = html5Video.error;
+      if (requestId !== playbackRequestId) {
+        return;
+      }
+      log("HTML5 media error: " + (error ? error.code : "unknown"));
+      schedulePlaybackRecovery("HTML5 media error", requestId, html5Video.currentTime || 0);
+    };
     html5Video.src = url;
+    startPlaybackWatchdog("html5", requestId);
     html5Video.play()
       .then(function () {
         log("HTML5 video started");
@@ -674,9 +967,13 @@
     }
   }
 
-  function playWithHlsJs(url, label) {
+  function playWithHlsJs(url, label, isCast) {
+    var requestId = playbackRequestId;
+    var resumeAt = pendingResumeTime;
     var Events;
     var player;
+    var hlsNetworkErrors = 0;
+    var hlsMediaErrors = 0;
     var mediaLog = {
       canplay: false,
       playing: false,
@@ -689,6 +986,8 @@
       audio: false
     };
 
+    pendingResumeTime = 0;
+
     function logHlsOnce(key, message) {
       if (mediaLog[key]) {
         return;
@@ -697,10 +996,16 @@
       log(message);
     }
 
+    clearPlaybackWatchdog();
     closeAvplay();
     destroyHlsPlayer();
     destroyDashPlayer();
     closeExternalFramePlayer();
+    html5Video.oncanplay = null;
+    html5Video.onloadedmetadata = null;
+    html5Video.onplaying = null;
+    html5Video.onwaiting = null;
+    html5Video.onerror = null;
     html5Video.pause();
     html5Video.removeAttribute("src");
     html5Video.load();
@@ -744,17 +1049,25 @@
       lowLatencyMode: false,
       renderTextTracksNatively: false,
       enableCEA708Captions: false,
-      liveSyncDurationCount: 2,
-      liveMaxLatencyDurationCount: 6,
-      maxBufferLength: 12,
-      manifestLoadingTimeOut: 10000,
-      manifestLoadingMaxRetry: 2,
-      levelLoadingTimeOut: 10000,
-      levelLoadingMaxRetry: 2,
-      fragLoadingTimeOut: 16000,
-      fragLoadingMaxRetry: 4
+      liveSyncDurationCount: 3,
+      liveMaxLatencyDurationCount: 10,
+      maxBufferLength: 30,
+      maxMaxBufferLength: 60,
+      maxBufferHole: 0.8,
+      nudgeOffset: 0.25,
+      nudgeMaxRetry: 8,
+      manifestLoadingTimeOut: 15000,
+      manifestLoadingMaxRetry: 6,
+      manifestLoadingRetryDelay: 1000,
+      levelLoadingTimeOut: 15000,
+      levelLoadingMaxRetry: 6,
+      levelLoadingRetryDelay: 1000,
+      fragLoadingTimeOut: 20000,
+      fragLoadingMaxRetry: 8,
+      fragLoadingRetryDelay: 1000
     });
     hlsPlayer = player;
+    startPlaybackWatchdog("html5", requestId);
 
     player.on(Events.MEDIA_ATTACHED, function () {
       if (hlsPlayer !== player) {
@@ -762,7 +1075,7 @@
       }
       log("HLS.js media attached");
       player.loadSource(url);
-      player.startLoad(-1);
+      player.startLoad(resumeAt > 0 ? resumeAt : -1);
     });
 
     player.on(Events.MANIFEST_LOADED, function () {
@@ -783,9 +1096,15 @@
       log("HLS.js manifest parsed: " + levelCount + " levels, audio=" + audioTracks);
       try {
         if (bestLevel > -1) {
-          player.currentLevel = bestLevel;
-          player.nextLevel = bestLevel;
-          log("HLS.js level forced: " + bestLevel + " " + (best && best.height ? best.height + "p" : ""));
+          if (isCast) {
+            player.startLevel = bestLevel;
+            player.nextLoadLevel = bestLevel;
+            log("HLS.js ABR start level: " + bestLevel + " " + (best && best.height ? best.height + "p" : ""));
+          } else {
+            player.currentLevel = bestLevel;
+            player.nextLevel = bestLevel;
+            log("HLS.js level forced: " + bestLevel + " " + (best && best.height ? best.height + "p" : ""));
+          }
         }
       } catch (error) {
         log("HLS.js level set failed: " + error.message);
@@ -859,6 +1178,8 @@
 
     player.on(Events.BUFFER_APPENDED, function () {
       if (hlsPlayer === player) {
+        hlsNetworkErrors = 0;
+        hlsMediaErrors = 0;
         logHlsOnce("buffer", "HLS.js buffer appended");
       }
     });
@@ -866,6 +1187,8 @@
     player.on(Events.ERROR, function (event, data) {
       var type = data && data.type ? data.type : "hls";
       var details = data && data.details ? data.details : "error";
+      var isVod;
+      var currentPos;
 
       if (hlsPlayer !== player) {
         return;
@@ -875,9 +1198,35 @@
         return;
       }
 
-      if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
+      if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR && hlsNetworkErrors < 3) {
+        hlsNetworkErrors += 1;
+        log("HLS.js retrying network (" + hlsNetworkErrors + "/3)");
+        if (hlsNetworkRetryTimer) {
+          window.clearTimeout(hlsNetworkRetryTimer);
+        }
+        hlsNetworkRetryTimer = window.setTimeout(function () {
+          hlsNetworkRetryTimer = null;
+          if (hlsPlayer !== player || requestId !== playbackRequestId) {
+            return;
+          }
+          try {
+            player.startLoad();
+          } catch (error) {
+            log("HLS.js startLoad failed: " + error.message);
+          }
+        }, 1000 * hlsNetworkErrors);
+        return;
+      }
+
+      if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR && hlsMediaErrors < 2) {
+        hlsMediaErrors += 1;
         try {
-          log("HLS.js recovering media error");
+          if (hlsMediaErrors === 2 && player.swapAudioCodec) {
+            log("HLS.js swapping audio codec and recovering");
+            player.swapAudioCodec();
+          } else {
+            log("HLS.js recovering media error");
+          }
           player.recoverMediaError();
           return;
         } catch (error) {
@@ -885,14 +1234,22 @@
         }
       }
 
-      setPlaybackUi(false);
+      currentPos = html5Video.currentTime || 0;
+      isVod = isFinite(html5Video.duration) && html5Video.duration > 60;
+      clearPlaybackWatchdog();
       destroyHlsPlayer();
+      if (activeRecoveryContext) {
+        schedulePlaybackRecovery("HLS.js " + details, requestId, isVod ? currentPos : 0);
+        return;
+      }
+      setPlaybackUi(false);
     });
 
     player.attachMedia(html5Video);
   }
 
   function playWithDashJs(url, label) {
+    var requestId = playbackRequestId;
     var player;
     var events = {
       ERROR: "error",
@@ -941,10 +1298,16 @@
       }
     }
 
+    clearPlaybackWatchdog();
     closeAvplay();
     destroyHlsPlayer();
     destroyDashPlayer();
     closeExternalFramePlayer();
+    html5Video.oncanplay = null;
+    html5Video.onloadedmetadata = null;
+    html5Video.onplaying = null;
+    html5Video.onwaiting = null;
+    html5Video.onerror = null;
     html5Video.pause();
     html5Video.removeAttribute("src");
     html5Video.load();
@@ -980,8 +1343,18 @@
             }
           },
           buffer: {
-            stableBufferTime: 12,
-            bufferTimeAtTopQuality: 20
+            stableBufferTime: 16,
+            bufferTimeAtTopQuality: 24
+          },
+          retryAttempts: {
+            MPD: 4,
+            MediaSegment: 6,
+            InitializationSegment: 4
+          },
+          retryIntervals: {
+            MPD: 1000,
+            MediaSegment: 1000,
+            InitializationSegment: 1000
           }
         },
         debug: {
@@ -1063,11 +1436,14 @@
         return;
       }
       log("DASH.js error: " + message);
+      clearPlaybackWatchdog();
+      schedulePlaybackRecovery("DASH.js " + message, requestId, 0);
     });
 
     try {
       log("DASH.js open");
       player.initialize(html5Video, url, true);
+      startPlaybackWatchdog("html5", requestId);
     } catch (error) {
       setPlaybackUi(false);
       log("DASH.js initialize failed: " + error.message);
@@ -2206,10 +2582,10 @@
     }
   }
 
-  function playChannel(channelKey) {
+  function startChannelPlayback(channelKey, isRecovery) {
     var channel = channels[channelKey];
     var channelIndex = channelOrder.indexOf(channelKey);
-    var keepPlayerVisible = isPlaybackFullscreen();
+    var keepPlayerVisible = isRecovery || isPlaybackFullscreen();
     var requestId;
 
     if (!channel) {
@@ -2218,19 +2594,31 @@
     }
 
     currentCastItem = null;
+    userPaused = false;
     if (channelIndex > -1) {
       currentChannelIndex = channelIndex;
     }
     setActiveChannel(channelKey);
 
-    if (keepPlayerVisible) {
+    if (isRecovery) {
+      clearPlaybackWatchdog();
+      clearRecoveryTimer();
       playbackRequestId += 1;
       requestId = playbackRequestId;
+      activeRecoveryContext = { kind: "channel", channelKey: channelKey };
+      log("Reconnecting " + channel.name);
+    } else if (keepPlayerVisible) {
+      clearPlaybackWatchdog();
+      resetRecoveryState();
+      playbackRequestId += 1;
+      requestId = playbackRequestId;
+      activeRecoveryContext = { kind: "channel", channelKey: channelKey };
       log("Switching to " + channel.name);
       showChannelOverlay(channelKey);
     } else {
       stopPlayback();
       requestId = playbackRequestId;
+      activeRecoveryContext = { kind: "channel", channelKey: channelKey };
       hooks.setPendingOverlayChannelKey(channelKey);
     }
 
@@ -2247,7 +2635,7 @@
       if (channel.preferDashJs) {
         playWithDashJs(url, channel.name + " live");
       } else if (channel.preferHlsJs) {
-        playWithHlsJs(url, channel.name + " live");
+        playWithHlsJs(url, channel.name + " live", false);
       } else if (hasAvplay()) {
         playWithAvplay(url, channel.name + " live", channel);
       } else {
@@ -2259,10 +2647,17 @@
         return;
       }
       log(channel.name + " failed: " + error.message);
+      if (isRecovery) {
+        schedulePlaybackRecovery("resolve failed", requestId, 0);
+      }
     });
   }
 
-  function playDirectStream(item) {
+  function playChannel(channelKey) {
+    startChannelPlayback(channelKey, false);
+  }
+
+  function startCastPlayback(item, isRecovery) {
     var requestId;
     var engine;
     var title;
@@ -2275,13 +2670,26 @@
 
     title = item.title || "Cast Stream";
     engine = String(item.engine || "auto").toLowerCase();
-    stopPlayback();
-    currentChannelKey = "";
-    currentCastItem = item;
-    setActiveChannel("");
-    requestId = playbackRequestId;
-    log("Cast: " + title);
-    hooks.showCastOverlay(item);
+    if (isRecovery) {
+      clearPlaybackWatchdog();
+      clearRecoveryTimer();
+      playbackRequestId += 1;
+      requestId = playbackRequestId;
+      userPaused = false;
+      currentChannelKey = "";
+      currentCastItem = item;
+      activeRecoveryContext = { kind: "cast", item: item };
+      log("Reconnecting cast: " + title);
+    } else {
+      stopPlayback();
+      currentChannelKey = "";
+      currentCastItem = item;
+      activeRecoveryContext = { kind: "cast", item: item };
+      setActiveChannel("");
+      requestId = playbackRequestId;
+      log("Cast: " + title);
+      hooks.showCastOverlay(item);
+    }
 
     if (item.youtubeVideoId || item.youtubeLivePageUrl) {
       castChannel = {
@@ -2304,6 +2712,9 @@
           return;
         }
         log("Cast YouTube failed: " + error.message);
+        if (isRecovery) {
+          schedulePlaybackRecovery("cast resolve failed", requestId, 0);
+        }
       });
       return;
     }
@@ -2316,14 +2727,18 @@
     if (engine === "dash" || (engine === "auto" && item.url.indexOf(".mpd") > -1)) {
       playWithDashJs(item.url, title);
     } else if (engine === "hls") {
-      playWithHlsJs(item.url, title);
+      playWithHlsJs(item.url, title, true);
     } else if (hasAvplay()) {
       playWithAvplay(item.url, title, castChannel);
     } else if (item.url.indexOf(".m3u8") > -1) {
-      playWithHlsJs(item.url, title);
+      playWithHlsJs(item.url, title, true);
     } else {
       playWithHtml5(item.url, title);
     }
+  }
+
+  function playDirectStream(item) {
+    startCastPlayback(item, false);
   }
 
   function playAdjacentChannel(delta) {

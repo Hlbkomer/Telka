@@ -16,12 +16,300 @@ private struct RelayConfig {
     let userAgent: String
 }
 
+private final class ProxyTransfer: @unchecked Sendable {
+    let connection: NWConnection
+    let request: URLRequest
+    let lanBase: String
+    let token: String
+    let queue: DispatchQueue
+    let onActivity: () -> Void
+    let onRetry: (ProxyTransfer) -> Void
+    let onFinish: (Int) -> Void
+
+    var attempt: Int = 0
+    var task: URLSessionDataTask?
+    var isHlsPlaylist: Bool = false
+    var headersSent: Bool = false
+    var closed: Bool = false
+    var statusCode: Int = 200
+    var finalUrl: URL
+    var playlistBuffer = Data()
+    var inFlightBytes: Int = 0
+    var taskSuspended: Bool = false
+    var lastActivityTouch: TimeInterval = 0
+
+    init(
+        connection: NWConnection,
+        request: URLRequest,
+        targetUrl: URL,
+        lanBase: String,
+        token: String,
+        queue: DispatchQueue,
+        onActivity: @escaping () -> Void,
+        onRetry: @escaping (ProxyTransfer) -> Void,
+        onFinish: @escaping (Int) -> Void
+    ) {
+        self.connection = connection
+        self.request = request
+        self.finalUrl = targetUrl
+        self.lanBase = lanBase
+        self.token = token
+        self.queue = queue
+        self.onActivity = onActivity
+        self.onRetry = onRetry
+        self.onFinish = onFinish
+    }
+
+    func touchActivity(force: Bool = false) {
+        let now = Date().timeIntervalSince1970
+        if force || (now - lastActivityTouch) >= 4.0 {
+            lastActivityTouch = now
+            onActivity()
+        }
+    }
+
+    func cancelFromClient() {
+        guard !closed else { return }
+        closed = true
+        if let t = task {
+            let tid = t.taskIdentifier
+            task = nil
+            t.cancel()
+            onFinish(tid)
+        }
+    }
+}
+
+private final class ProxySessionDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private let queue: DispatchQueue
+    private var transfers: [Int: ProxyTransfer] = [:]
+
+    init(queue: DispatchQueue) {
+        self.queue = queue
+    }
+
+    func register(_ transfer: ProxyTransfer, for task: URLSessionDataTask) {
+        transfers[task.taskIdentifier] = transfer
+    }
+
+    func unregister(taskId: Int) {
+        transfers.removeValue(forKey: taskId)
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        dataTask: URLSessionDataTask,
+        didReceive response: URLResponse,
+        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+    ) {
+        let taskId = dataTask.taskIdentifier
+        queue.async {
+            guard let transfer = self.transfers[taskId], !transfer.closed else {
+                completionHandler(.cancel)
+                return
+            }
+            guard let http = response as? HTTPURLResponse else {
+                completionHandler(.cancel)
+                self.handleFailureLocked(transfer: transfer, taskId: taskId, message: "Empty upstream response", retryable: true)
+                return
+            }
+
+            let code = http.statusCode
+            let retryableStatus = (code == 408 || code == 429 || code == 502 || code == 503 || code == 504)
+            if retryableStatus && transfer.attempt < 2 {
+                self.transfers.removeValue(forKey: taskId)
+                transfer.task = nil
+                completionHandler(.cancel)
+                self.scheduleRetryLocked(transfer: transfer)
+                return
+            }
+
+            transfer.touchActivity(force: true)
+            transfer.statusCode = code
+            let finalUrl = http.url ?? transfer.finalUrl
+            transfer.finalUrl = finalUrl
+            let ct = (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
+            let isHls = finalUrl.pathExtension.lowercased() == "m3u8" || ct.contains("mpegurl")
+
+            if isHls && (200..<300).contains(code) {
+                transfer.isHlsPlaylist = true
+                transfer.playlistBuffer.removeAll(keepingCapacity: true)
+                completionHandler(.allow)
+                return
+            }
+
+            var outHeaders: [String: String] = [
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges",
+                "Cache-Control": "no-store",
+                "Connection": "close"
+            ]
+            if let contentType = http.value(forHTTPHeaderField: "Content-Type") {
+                outHeaders["Content-Type"] = contentType
+            }
+            if let contentLength = http.value(forHTTPHeaderField: "Content-Length") {
+                outHeaders["Content-Length"] = contentLength
+            }
+            if let contentRange = http.value(forHTTPHeaderField: "Content-Range") {
+                outHeaders["Content-Range"] = contentRange
+            }
+            if let acceptRanges = http.value(forHTTPHeaderField: "Accept-Ranges") {
+                outHeaders["Accept-Ranges"] = acceptRanges
+            }
+
+            let statusText = "\(code) \(HTTPURLResponse.localizedString(forStatusCode: code))"
+            var head = "HTTP/1.1 \(statusText)\r\n"
+            for (k, v) in outHeaders {
+                head += "\(k): \(v)\r\n"
+            }
+            head += "\r\n"
+
+            transfer.headersSent = true
+            transfer.connection.send(content: Data(head.utf8), completion: .contentProcessed { _ in })
+            completionHandler(.allow)
+        }
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        let taskId = dataTask.taskIdentifier
+        queue.async { [weak self] in
+            guard let self = self, let transfer = self.transfers[taskId], !transfer.closed else {
+                return
+            }
+            transfer.touchActivity()
+
+            if transfer.isHlsPlaylist {
+                if transfer.playlistBuffer.count + data.count <= 4 * 1024 * 1024 {
+                    transfer.playlistBuffer.append(data)
+                }
+                return
+            }
+
+            let chunkSize = data.count
+            transfer.inFlightBytes += chunkSize
+            if transfer.inFlightBytes >= 2 * 1024 * 1024 && !transfer.taskSuspended {
+                transfer.taskSuspended = true
+                dataTask.suspend()
+            }
+
+            transfer.connection.send(content: data, completion: .contentProcessed { [weak self] sendError in
+                guard let self = self else { return }
+                self.queue.async {
+                    transfer.inFlightBytes = max(0, transfer.inFlightBytes - chunkSize)
+                    if sendError != nil {
+                        transfer.cancelFromClient()
+                        return
+                    }
+                    if transfer.taskSuspended && transfer.inFlightBytes < 512 * 1024 {
+                        transfer.taskSuspended = false
+                        transfer.task?.resume()
+                    }
+                }
+            })
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        let taskId = task.taskIdentifier
+        queue.async {
+            guard let transfer = self.transfers.removeValue(forKey: taskId) else {
+                return
+            }
+            transfer.task = nil
+            if transfer.closed {
+                return
+            }
+
+            if let error = error {
+                let nsErr = error as NSError
+                if nsErr.domain == NSURLErrorDomain && nsErr.code == NSURLErrorCancelled {
+                    return
+                }
+                self.handleFailureLocked(
+                    transfer: transfer,
+                    taskId: taskId,
+                    message: "Relay error: \(error.localizedDescription)",
+                    retryable: !transfer.headersSent
+                )
+                return
+            }
+
+            if transfer.isHlsPlaylist {
+                let bodyData: Data
+                if let text = String(data: transfer.playlistBuffer, encoding: .utf8) {
+                    let rewritten = CastBridgeServer.rewriteHlsPlaylist(
+                        text,
+                        baseUrl: transfer.finalUrl,
+                        lanBase: transfer.lanBase,
+                        token: transfer.token
+                    )
+                    bodyData = Data(rewritten.utf8)
+                } else {
+                    bodyData = transfer.playlistBuffer
+                }
+                var head = "HTTP/1.1 200 OK\r\n"
+                head += "Content-Type: application/vnd.apple.mpegurl; charset=utf-8\r\n"
+                head += "Cache-Control: no-store\r\n"
+                head += "Access-Control-Allow-Origin: *\r\n"
+                head += "Content-Length: \(bodyData.count)\r\n"
+                head += "Connection: close\r\n\r\n"
+                var packet = Data(head.utf8)
+                packet.append(bodyData)
+                transfer.closed = true
+                transfer.connection.send(content: packet, isComplete: true, completion: .contentProcessed { _ in
+                    transfer.connection.cancel()
+                })
+                return
+            }
+
+            transfer.closed = true
+            transfer.connection.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in
+                transfer.connection.cancel()
+            })
+        }
+    }
+
+    private func scheduleRetryLocked(transfer: ProxyTransfer) {
+        transfer.attempt += 1
+        let delay: TimeInterval = transfer.attempt == 1 ? 0.35 : 0.8
+        queue.asyncAfter(deadline: .now() + delay) {
+            guard !transfer.closed else { return }
+            transfer.onRetry(transfer)
+        }
+    }
+
+    private func handleFailureLocked(transfer: ProxyTransfer, taskId: Int, message: String, retryable: Bool) {
+        if retryable && transfer.attempt < 2 {
+            scheduleRetryLocked(transfer: transfer)
+            return
+        }
+        transfer.closed = true
+        if transfer.headersSent {
+            transfer.connection.cancel()
+            return
+        }
+        let body = Data(message.utf8)
+        var head = "HTTP/1.1 502 Bad Gateway\r\n"
+        head += "Content-Type: text/plain; charset=utf-8\r\n"
+        head += "Access-Control-Allow-Origin: *\r\n"
+        head += "Content-Length: \(body.count)\r\n"
+        head += "Connection: close\r\n\r\n"
+        var packet = Data(head.utf8)
+        packet.append(body)
+        transfer.connection.send(content: packet, isComplete: true, completion: .contentProcessed { _ in
+            transfer.connection.cancel()
+        })
+    }
+}
+
 final class CastBridgeServer: @unchecked Sendable {
     static let shared = CastBridgeServer()
 
     private let queue = DispatchQueue(label: "com.telka.cast.bridge")
     private let logger = Logger(subsystem: "com.telka.cast", category: "Bridge")
     private let urlSession: URLSession
+    private let proxySession: URLSession
+    private let proxyDelegate: ProxySessionDelegate
 
     private var listener: NWListener?
     private var idleWorkItem: DispatchWorkItem?
@@ -32,18 +320,28 @@ final class CastBridgeServer: @unchecked Sendable {
     private var currentCommandCreatedAt: TimeInterval = 0
     private var lastProxyAt: TimeInterval = 0
     private var tvLastSeenAt: TimeInterval = 0
+    private var tvReportedPlayingCast: Bool = false
     private var relayTokens: [String: RelayConfig] = [:]
     private var relayOrder: [String] = []
 
     var onIdleShutdown: (() -> Void)?
 
     private init() {
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 12
-        config.timeoutIntervalForResource = 30
-        config.httpMaximumConnectionsPerHost = 8
-        config.waitsForConnectivity = false
-        self.urlSession = URLSession(configuration: config)
+        let controlConfig = URLSessionConfiguration.ephemeral
+        controlConfig.timeoutIntervalForRequest = 10
+        controlConfig.timeoutIntervalForResource = 20
+        controlConfig.httpMaximumConnectionsPerHost = 6
+        controlConfig.waitsForConnectivity = false
+        self.urlSession = URLSession(configuration: controlConfig)
+
+        let streamConfig = URLSessionConfiguration.ephemeral
+        streamConfig.timeoutIntervalForRequest = 15
+        streamConfig.timeoutIntervalForResource = 60 * 60 * 4
+        streamConfig.httpMaximumConnectionsPerHost = 12
+        streamConfig.waitsForConnectivity = false
+        let delegate = ProxySessionDelegate(queue: self.queue)
+        self.proxyDelegate = delegate
+        self.proxySession = URLSession(configuration: streamConfig, delegate: delegate, delegateQueue: nil)
     }
 
     static func localLanIp() -> String {
@@ -111,7 +409,7 @@ final class CastBridgeServer: @unchecked Sendable {
         listener = newListener
         if activityToken == nil {
             activityToken = ProcessInfo.processInfo.beginActivity(
-                options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
+                options: [.userInitiated, .latencyCritical],
                 reason: "Telka Cast LAN stream relay"
             )
         }
@@ -287,7 +585,8 @@ final class CastBridgeServer: @unchecked Sendable {
             self.currentCommandIsRelayed = useRelay
             self.currentCommandCreatedAt = Date().timeIntervalSince1970
             self.lastProxyAt = 0
-            self.scheduleIdleShutdownLocked(seconds: useRelay ? 120 : 60)
+            self.tvReportedPlayingCast = false
+            self.scheduleIdleShutdownLocked(seconds: useRelay ? 300 : 60)
 
             let tvRecentlyPolled = (Date().timeIntervalSince1970 - self.tvLastSeenAt) < 7
             if tvRecentlyPolled {
@@ -311,6 +610,7 @@ final class CastBridgeServer: @unchecked Sendable {
             self.currentCommandIsRelayed = false
             self.currentCommandCreatedAt = Date().timeIntervalSince1970
             self.lastProxyAt = 0
+            self.tvReportedPlayingCast = false
             self.scheduleIdleShutdownLocked(seconds: 15)
             completion(["ok": true])
         }
@@ -324,9 +624,12 @@ final class CastBridgeServer: @unchecked Sendable {
                 return
             }
             let now = Date().timeIntervalSince1970
+            let tvFresh = (now - self.tvLastSeenAt) < 12
             let isActive: Bool
-            if self.currentCommandIsRelayed {
-                isActive = (now - self.currentCommandCreatedAt) < 20 || (now - self.lastProxyAt) < 20
+            if tvFresh && self.tvReportedPlayingCast {
+                isActive = true
+            } else if self.currentCommandIsRelayed {
+                isActive = (now - self.currentCommandCreatedAt) < 25 || (now - self.lastProxyAt) < 35
             } else {
                 isActive = (now - self.currentCommandCreatedAt) < 55
             }
@@ -422,6 +725,14 @@ final class CastBridgeServer: @unchecked Sendable {
         }
     }
 
+    private func startProxyTransferLocked(_ transfer: ProxyTransfer) {
+        guard !transfer.closed else { return }
+        let task = proxySession.dataTask(with: transfer.request)
+        transfer.task = task
+        proxyDelegate.register(transfer, for: task)
+        task.resume()
+    }
+
     private func dispatchHttpRequest(_ headerStr: String, body: Data, on connection: NWConnection) {
         let lines = headerStr.components(separatedBy: "\r\n")
         guard let first = lines.first else {
@@ -480,23 +791,46 @@ final class CastBridgeServer: @unchecked Sendable {
         if method == "GET" && comps.path == "/api/tv/poll" {
             let since = Int(comps.queryItems?.first(where: { $0.name == "since" })?.value ?? "0") ?? 0
             let boot = comps.queryItems?.first(where: { $0.name == "boot" })?.value == "1"
+            let playingParam = comps.queryItems?.first(where: { $0.name == "playing" })?.value
             let now = Date().timeIntervalSince1970
             tvLastSeenAt = now
 
             let isFresh = (now - currentCommandCreatedAt) < 90
             var respObj: [String: Any] = ["ok": true, "id": castId, "command": NSNull()]
+            var dispatchedCommand = false
             if let cmd = currentCommand, let cmdId = cmd["id"] as? Int, cmdId > since {
                 let isPlay = (cmd["action"] as? String) == "play"
                 if !boot || (isPlay && isFresh) {
                     respObj["command"] = cmd
+                    dispatchedCommand = true
                     if !currentCommandIsRelayed {
                         scheduleIdleShutdownLocked(seconds: 12)
                     } else {
-                        lastProxyAt = Date().timeIntervalSince1970
-            scheduleIdleShutdownLocked(seconds: 90)
+                        lastProxyAt = now
+                        scheduleIdleShutdownLocked(seconds: 300)
                     }
                 }
             }
+
+            if !dispatchedCommand, let playingVal = playingParam {
+                let isPlayingNow = (playingVal == "1")
+                if isPlayingNow {
+                    tvReportedPlayingCast = true
+                    if currentCommandIsRelayed {
+                        scheduleIdleShutdownLocked(seconds: 300)
+                    }
+                } else {
+                    let wasPlaying = tvReportedPlayingCast
+                    tvReportedPlayingCast = false
+                    if wasPlaying && currentCommandIsRelayed && (now - currentCommandCreatedAt) > 10 {
+                        currentCommand = nil
+                        currentCommandIsRelayed = false
+                        lastProxyAt = 0
+                        scheduleIdleShutdownLocked(seconds: 15)
+                    }
+                }
+            }
+
             sendJson(connection: connection, object: respObj)
             return
         }
@@ -511,7 +845,7 @@ final class CastBridgeServer: @unchecked Sendable {
             }
 
             lastProxyAt = Date().timeIntervalSince1970
-            scheduleIdleShutdownLocked(seconds: 90)
+            scheduleIdleShutdownLocked(seconds: 300)
             var req = URLRequest(url: targetUrl, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
             req.httpMethod = "GET"
             req.setValue(cfg.userAgent, forHTTPHeaderField: "User-Agent")
@@ -527,56 +861,41 @@ final class CastBridgeServer: @unchecked Sendable {
             }
 
             let lanBase = "http://\(Self.localLanIp()):\(telkaBridgePort)"
-            urlSession.dataTask(with: req) { [weak self] data, response, error in
-                guard let self = self else { return }
-                self.queue.async {
-                    if let error = error {
-                        self.sendText(connection: connection, status: "502 Bad Gateway", text: "Relay error: \(error.localizedDescription)")
-                        return
-                    }
-                    guard let http = response as? HTTPURLResponse, let data = data else {
-                        self.sendText(connection: connection, status: "502 Bad Gateway", text: "Empty upstream response")
-                        return
-                    }
-                    let finalUrl = http.url ?? targetUrl
-                    let ct = (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
-                    let isHls = finalUrl.pathExtension.lowercased() == "m3u8" || ct.contains("mpegurl")
-
-                    if isHls && (200..<300).contains(http.statusCode), let text = String(data: data, encoding: .utf8) {
-                        let rewritten = Self.rewriteHlsPlaylist(text, baseUrl: finalUrl, lanBase: lanBase, token: token)
-                        self.sendResponse(connection: connection, status: "200 OK", headers: [
-                            "Content-Type": "application/vnd.apple.mpegurl; charset=utf-8",
-                            "Cache-Control": "no-store",
-                            "Access-Control-Allow-Origin": "*"
-                        ], body: Data(rewritten.utf8))
-                        return
-                    }
-
-                    var outHeaders: [String: String] = [
-                        "Access-Control-Allow-Origin": "*",
-                        "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges",
-                        "Cache-Control": "no-store"
-                    ]
-                    if let contentType = http.value(forHTTPHeaderField: "Content-Type") {
-                        outHeaders["Content-Type"] = contentType
-                    }
-                    if let contentRange = http.value(forHTTPHeaderField: "Content-Range") {
-                        outHeaders["Content-Range"] = contentRange
-                    }
-                    if let acceptRanges = http.value(forHTTPHeaderField: "Accept-Ranges") {
-                        outHeaders["Accept-Ranges"] = acceptRanges
-                    }
-                    let statusText = "\(http.statusCode) \(HTTPURLResponse.localizedString(forStatusCode: http.statusCode))"
-                    self.sendResponse(connection: connection, status: statusText, headers: outHeaders, body: data)
+            let transfer = ProxyTransfer(
+                connection: connection,
+                request: req,
+                targetUrl: targetUrl,
+                lanBase: lanBase,
+                token: token,
+                queue: queue,
+                onActivity: { [weak self] in
+                    guard let self = self else { return }
+                    self.lastProxyAt = Date().timeIntervalSince1970
+                    self.scheduleIdleShutdownLocked(seconds: 300)
+                },
+                onRetry: { [weak self] retryTransfer in
+                    self?.startProxyTransferLocked(retryTransfer)
+                },
+                onFinish: { [weak self] taskId in
+                    self?.proxyDelegate.unregister(taskId: taskId)
                 }
-            }.resume()
+            )
+            connection.stateUpdateHandler = { [weak transfer] state in
+                switch state {
+                case .cancelled, .failed:
+                    transfer?.cancelFromClient()
+                default:
+                    break
+                }
+            }
+            startProxyTransferLocked(transfer)
             return
         }
 
         sendText(connection: connection, status: "404 Not Found", text: "Not found")
     }
 
-    private static func rewriteHlsPlaylist(_ text: String, baseUrl: URL, lanBase: String, token: String) -> String {
+    static func rewriteHlsPlaylist(_ text: String, baseUrl: URL, lanBase: String, token: String) -> String {
         let prefix = "\(lanBase)/proxy?token=\(encodeQuery(token))&url="
         func toProxy(_ raw: String) -> String {
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)

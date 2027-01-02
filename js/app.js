@@ -670,7 +670,9 @@
     }
 
     url = baseUrl + "/api/tv/poll?since=" + encodeURIComponent(String(lastCastId)) +
-      (castBootPolled ? "" : "&boot=1") + "&_=" + Date.now();
+      (castBootPolled ? "" : "&boot=1") +
+      "&playing=" + (player.getCurrentCastItem() ? "1" : "0") +
+      "&_=" + Date.now();
     xhr = new XMLHttpRequest();
     xhr.open("GET", url, true);
     xhr.timeout = 2000;
