@@ -615,6 +615,12 @@ mid-stream freezes and improve playback visibility:
 - **Live resolution & framerate overlay badge (`js/player.js`, `js/app.js`):**
   - Displays static reported video dimensions and standard broadcast frame rate
     (`WIDTH×HEIGHT · XX fps`, or `WIDTH×HEIGHT` when FPS is not advertised)
-    across `AVPlay` (`getCurrentStreamInfo()`), `HLS.js` (manifest `FRAME-RATE`
-    + `<video>` dimensions), `DASH.js` (MPD `frameRate` + bitrate info), and
-    YouTube Live (`FRAME-RATE`), without fluctuating live frame counting.
+    across `AVPlay`, `HLS.js` (manifest `FRAME-RATE` + `<video>` dimensions),
+    `DASH.js` (MPD `frameRate` + bitrate info), and YouTube Live (`FRAME-RATE`),
+    without fluctuating live frame counting.
+  - Because Samsung Tizen 5.0 `AVPlay.getCurrentStreamInfo()` frequently
+    reports a stale lowest-rung resolution (e.g. `384×216` on `ADVENTURE EARTH`
+    or `480×270` on `Das Erste`) even when playing 1080p, `playWithAvplay`
+    fetches the HLS master manifest asynchronously and matches live
+    `PLAYER_MSG_BITRATE_CHANGE` bitrates against `#EXT-X-STREAM-INF` variants
+    to report the true active resolution and manifest `FRAME-RATE`.

@@ -75,7 +75,7 @@ ORF III, W24, R9 AUSTRIA, OKTO, FS1 SALZBURG
 | CENTRAL | Official direct DASH | AVPlay | 540p DASH | No 720p/1080p public variant found. |
 | TV8 | Official direct HLS | AVPlay | 360p HLS | Higher-bitrate alternate was 720x288, so current feed stays. |
 | TV RUŽINOV | Official direct HLS | AVPlay | 1080p HLS | Bratislava local channel. |
-| TV PANORÁMA | Official direct HLS | AVPlay | 432p HLS | Slovak regional channel. |
+| TV PANORÁMA | Official direct HLS | AVPlay | 1080p HLS | Slovak regional channel. |
 | TV DOLNÝ KUBÍN | Official direct HLS | AVPlay | 1080p HLS | Orava regional channel. |
 | DUCKTV | Official FAST HLS | AVPlay | 720p HLS | Slovak kids/toddler channel. |
 | SENZI TV | Official direct HLS | AVPlay | 720p HLS | Slovak music TV (`SENZITV.cz` EPG). |
@@ -84,7 +84,7 @@ ORF III, W24, R9 AUSTRIA, OKTO, FS1 SALZBURG
 | TV LIPTOV | Official direct HLS | AVPlay | 1080p HLS | Liptov local channel. |
 | STVR 1 | STVR JSON or hidden official embed | AVPlay | 480p HLS | May be unavailable outside current online rights. |
 | STVR 2 | STVR JSON or hidden official embed | AVPlay | 480p HLS | Can be off-air/blocked depending on programme. |
-| STVR SPORT | STVR JSON or hidden official embed | AVPlay | 480p HLS | Sports rights can block online playback. |
+| STVR SPORT | STVR JSON or hidden official embed | AVPlay | 720p HLS | Sports rights can block online playback. |
 | STVR :24 | STVR JSON or hidden official embed | AVPlay | 480p HLS | Fixed after switching to STVR live JSON/HLS route. |
 | CNN PRIMA | Prima JSON-RPC playout API | AVPlay | 360p HLS | Public API currently returns only 360p for this stream. |
 | TV NOE | Official QuickMedia HLS | AVPlay | 720p HLS | Stable direct official playlist. |

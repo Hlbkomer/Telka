@@ -20,6 +20,8 @@
   var avplayInfoLogTimers = [];
   var avplayLastInfoSignature = "";
   var avplayLastBitrate = "";
+  var avplayMasterVariants = [];
+  var avplayMatchedVariant = false;
   var hlsPlayer = null;
   var hlsNetworkRetryTimer = null;
   var dashPlayer = null;
@@ -285,6 +287,112 @@
     }
 
     return { byHeight: byHeight, fallback: fallback };
+  }
+
+  function parseHlsMasterVariants(text) {
+    var lines = String(text || "").split(/\r?\n/);
+    var variants = [];
+    var i;
+    var line;
+    var resMatch;
+    var bwMatch;
+    var avgMatch;
+    var fpsMatch;
+
+    for (i = 0; i < lines.length; i += 1) {
+      line = lines[i];
+      if (line.indexOf("#EXT-X-STREAM-INF:") !== 0) {
+        continue;
+      }
+      resMatch = /RESOLUTION=(\d+)x(\d+)/i.exec(line);
+      bwMatch = /(?:^|,)BANDWIDTH=(\d+)/i.exec(line);
+      avgMatch = /AVERAGE-BANDWIDTH=(\d+)/i.exec(line);
+      fpsMatch = /FRAME-RATE=([0-9.]+)/i.exec(line);
+      if (resMatch) {
+        variants.push({
+          width: parseInt(resMatch[1], 10) || 0,
+          height: parseInt(resMatch[2], 10) || 0,
+          bandwidth: bwMatch ? (parseInt(bwMatch[1], 10) || 0) : 0,
+          avgBandwidth: avgMatch ? (parseInt(avgMatch[1], 10) || 0) : 0,
+          fps: fpsMatch ? parseFrameRateValue(fpsMatch[1]) : 0
+        });
+      }
+    }
+
+    return variants;
+  }
+
+  function matchAvplayVariantByBitrate(rawBitrate) {
+    var bps = parseInt(rawBitrate, 10) || 0;
+    var best = null;
+    var bestDiff = Infinity;
+    var i;
+    var v;
+    var refBw;
+    var diff;
+
+    if (!bps || !avplayMasterVariants.length) {
+      return null;
+    }
+    if (bps < 50000) {
+      bps *= 1000;
+    }
+
+    for (i = 0; i < avplayMasterVariants.length; i += 1) {
+      v = avplayMasterVariants[i];
+      refBw = v.bandwidth || v.avgBandwidth;
+      if (!refBw) {
+        continue;
+      }
+      diff = Math.abs(refBw - bps) / Math.max(refBw, bps);
+      if (v.avgBandwidth) {
+        diff = Math.min(diff, Math.abs(v.avgBandwidth - bps) / Math.max(v.avgBandwidth, bps));
+      }
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        best = v;
+      }
+    }
+
+    if (best && bestDiff <= 0.45) {
+      return best;
+    }
+    return null;
+  }
+
+  function applyAvplayMasterInfo(bitrateOverride) {
+    var matched;
+
+    if (!avplayMasterVariants.length) {
+      return false;
+    }
+
+    matched = matchAvplayVariantByBitrate(bitrateOverride || avplayLastBitrate);
+    if (!matched && avplayMasterVariants.length === 1) {
+      matched = avplayMasterVariants[0];
+    }
+    if (!matched) {
+      return false;
+    }
+
+    avplayMatchedVariant = true;
+    updateStreamInfo(matched.width, matched.height, matched.fps);
+    return true;
+  }
+
+  function loadAvplayMasterManifest(url, requestId) {
+    if (!url || url.indexOf("m3u8") === -1) {
+      return;
+    }
+    getText(url, function (text) {
+      if (requestId !== playbackRequestId) {
+        return;
+      }
+      avplayMasterVariants = parseHlsMasterVariants(text);
+      applyAvplayMasterInfo();
+    }, function () {
+      // Master manifest probe is purely advisory for overlay resolution/fps.
+    });
   }
 
   function getStreamInfo() {
@@ -615,6 +723,8 @@
     avplayStarted = false;
     avplayLastInfoSignature = "";
     avplayLastBitrate = "";
+    avplayMasterVariants = [];
+    avplayMatchedVariant = false;
   }
 
   function stopPlayback() {
@@ -739,6 +849,7 @@
           bitrateMatch = /BITRATE[:=]([0-9]+)/i.exec(eventData || "");
           if (bitrateMatch && bitrateMatch[1]) {
             avplayLastBitrate = bitrateMatch[1];
+            applyAvplayMasterInfo(avplayLastBitrate);
           }
           startAvplayPlayback("bitrate", requestId);
         }
@@ -861,14 +972,22 @@
         matchExtraInfoValue(extra, "Frame_rate") || matchExtraInfoValue(extra, "frame_rate") ||
         matchExtraInfoValue(extra, "framerate") || matchExtraInfoValue(extra, "FrameRate");
       fpsNum = parseFrameRateValue(fpsRaw);
-      if (width && height) {
+      bitrate = usableInfoNumber(matchExtraInfoNumber(extra, "Bit_rate") || matchExtraInfoNumber(extra, "bit_rate") || matchExtraInfoNumber(extra, "bitrate"));
+      bitrateLabel = bitrate ? "stream-info bitrate " : "event bitrate ";
+      bitrate = bitrate || avplayLastBitrate;
+      if (avplayMasterVariants.length > 1) {
+        if (applyAvplayMasterInfo(bitrate)) {
+          if (fpsNum > 0 && !currentStreamInfo.fps) {
+            updateStreamInfo(0, 0, fpsNum);
+          }
+        } else if (!avplayMatchedVariant && width && height) {
+          updateStreamInfo(parseInt(width, 10), parseInt(height, 10), fpsNum);
+        }
+      } else if (width && height) {
         updateStreamInfo(parseInt(width, 10), parseInt(height, 10), fpsNum);
       } else if (fpsNum > 0) {
         updateStreamInfo(0, 0, fpsNum);
       }
-      bitrate = usableInfoNumber(matchExtraInfoNumber(extra, "Bit_rate") || matchExtraInfoNumber(extra, "bit_rate") || matchExtraInfoNumber(extra, "bitrate"));
-      bitrateLabel = bitrate ? "stream-info bitrate " : "event bitrate ";
-      bitrate = bitrate || avplayLastBitrate;
       if (width || height || bitrate) {
         signature = [width, height, fpsNum || "", bitrate].join("|");
         if (!force && signature === avplayLastInfoSignature) {
@@ -1002,6 +1121,9 @@
     avplayInfoLogged = false;
     avplayLastInfoSignature = "";
     avplayLastBitrate = "";
+    avplayMasterVariants = [];
+    avplayMatchedVariant = false;
+    loadAvplayMasterManifest(url, requestId);
 
     try {
       webapis.avplay.open(url);
