@@ -36,17 +36,19 @@ certificate profile continue to work.
   gitignored. Do not commit it or paste its contents into docs.
 - `assets/logos/`: local channel logos.
 - `icon.png`: packaged TV launcher icon.
-- `scripts/check.js`: validates required files, JS syntax across all four
-  modules, Chromium 63 compatibility (`?.`, `??`, `globalThis`, CSS `inset:`),
+- `scripts/check.js`: validates required files, JS syntax across all four TV
+  modules plus `safari-extension/web/popup.js`, Chromium 63 compatibility
+  (`?.`, `??`, `globalThis`, CSS `inset:`), `<video>` without native `controls`,
   and `channelOrder`/`channels`/`uiByChannel` parity.
 - `scripts/tizen-install.sh`: build, sign, and install helper.
 - `scripts/serve.js`: local browser preview server for UI work only.
 - `scripts/cast.js`: optional CLI/LAN stream caster (`npm run cast`).
 - `scripts/build-safari-extension.sh`: compiles, signs (using your local `Apple
   Development` identity), and installs `/Applications/Telka Cast.app`
-  (zero-daemon Safari toolbar extension with on-demand Swift LAN cast bridge &
-  HLS header relay, plus automatic TV app launch over Samsung's `:8001` REST
-  API).
+  (zero-daemon Safari toolbar extension with on-demand Swift LAN cast bridge,
+  chunked streaming HLS/MP4 relay with upstream retries, macOS idle-sleep
+  prevention during active casts, and automatic TV app launch over Samsung's
+  `:8001` REST API).
 
 ## Build And Install
 
@@ -190,8 +192,9 @@ After install, test on the actual TV:
   remote focus moves smoothly.
 - Start at least one AVPlay channel and any changed HLS.js or DASH.js channel.
 - Press `OK/Enter` during playback to verify the full-screen programme overlay
-  (metadata, hourglass remaining time, progress bar, description, Up Next, and
-  clock) and press `OK/Enter` again to confirm instant toggle-off.
+  (category/year metadata pill with static resolution/fps pill stacked beneath
+  it, hourglass remaining time, progress bar, description, Up Next, and clock)
+  and press `OK/Enter` again to confirm instant toggle-off.
 - The on-screen System Log panel was removed from the sidebar for a cleaner
   living-room UI; if you need verbose playback diagnostics (`AVPlay` events,
   HLS.js/DASH.js errors, or stream info), attach Tizen WebInspector with

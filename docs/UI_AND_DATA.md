@@ -25,27 +25,30 @@ The provider/source line was removed to keep cards cleaner and shorter.
 When a channel starts, changes during playback, or the user presses `OK/Enter`
 while watching, Telka briefly shows:
 
-- a bottom-left info card with channel logo, channel name, live stream
-  resolution and framerate badge (`WIDTH×HEIGHT · XX fps`, updated live across
-  `AVPlay`, `HLS.js`, `DASH.js`, and cast streams), genre/year metadata
-  (when available), current programme title, time range with an hourglass icon
-  and remaining duration (`XX min` / `X h XX min`), progress bar, plot
-  description (up to 3 lines on channel start/switch, expanding to up to 20
-  lines when opened with `OK/Enter`), and a language-neutral next-icon (`⏭`)
-  row for the upcoming show
+- a bottom-left info card with channel logo, channel name, right-floated
+  stacked pills for genre/year metadata (when available) with static reported
+  stream resolution and standard broadcast framerate (`WIDTH×HEIGHT · XX fps`,
+  or `WIDTH×HEIGHT` when FPS is not advertised) underneath it, current
+  programme title, time range with an hourglass icon and remaining duration
+  (`XX min` / `X h XX min`), progress bar, plot description (up to 3 lines on
+  channel start/switch, expanding to up to 20 lines when opened with
+  `OK/Enter`), and a language-neutral next-icon (`⏭`) row for the upcoming show
 - an upper-right clock showing the current Bratislava time
 
 Both elements are non-focusable and disappear automatically after ~6 seconds
-when starting or switching channels, or ~20 seconds when opened manually with
-`OK/Enter` (and immediately when pressing `OK/Enter` again while visible).
+when starting or switching channels (or starting a cast stream), ~20 seconds
+when opened manually with `OK/Enter` on a TV channel (~10 seconds on a cast
+stream), and immediately when pressing `OK/Enter` again while visible.
 Pressing `OK/Enter` to open the overlay during playback also refreshes the
 programme guide if it is older than five minutes. The logo and text spacing were
-tuned so wide logos do not touch the programme text.
+tuned so wide logos do not touch the programme text and stacked pills never
+push the programme title down.
 
 ## Sidebar
 
-The right sidebar is dedicated to time and weather (with the old System Log
-removed for a clean living-room look):
+The right sidebar floats seamlessly on the same ambient canvas as the channel
+grid (no dividing border) and is dedicated to time and weather (with the old
+System Log removed for a clean living-room look):
 
 - large Bratislava time, date, and current weather card with a 3-column
   horizontal stat strip (`Range`, `Humidity`, `Wind`)
@@ -196,10 +199,15 @@ Logo sources used during development:
 - iptv-org metadata for TA3, TV LUX, TV BA, CNN PRIMA, CT, Bloomberg, Euronews,
   Markíza family, Slovak/Czech regional, German/Austrian, NBC FAST, and Red Bull
   TV logos
-- official site assets for CENTRAL, TV8, Fox News Radio, NBC News NOW, and MTR
-- Wikimedia/Commons-hosted assets for TV NOE, Das Erste, Tagesschau24, Óčko,
-  Óčko Expres, BR, WDR, NDR, hr-fernsehen, ARD-alpha, ORF III, Hitradio Ö3, and
-  several international logos
+- official site assets for Love Nature (2024 full-color logo), CENTRAL, TV8,
+  Fox News Radio, NBC News NOW, and MTR
+- Wikimedia/Commons-hosted assets for PLZEŇ TV, KRONEHIT TV, TV NOE, Das
+  Erste, Tagesschau24, Óčko, Óčko Expres, BR, WDR, NDR, hr-fernsehen,
+  ARD-alpha, ORF III, Hitradio Ö3, and several international logos
+- originally white-on-transparent broadcaster marks (`BLOOMBERG ORIGINALS`,
+  `DOCUMENTARY+`, `WATERBEAR`, `ADVENTURE EARTH`, `ABC NEWS AU`, `DATELINE`,
+  `LIFE TV`, `CRIME 360`, and mixed-text NBC/AccuWeather/Curiosity/Get.factual
+  marks) were normalized for crisp legibility on the light `.channel-mark` tile
 
 ## Remote Control Behavior
 
