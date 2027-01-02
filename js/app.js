@@ -17,6 +17,7 @@
   var channelOverlay = document.getElementById("channel-overlay");
   var overlayClock = document.getElementById("overlay-clock");
   var overlayIcon = document.getElementById("overlay-icon");
+  var overlayStream = document.getElementById("overlay-stream");
   var overlayMeta = document.getElementById("overlay-meta");
   var overlayChannel = document.getElementById("overlay-channel");
   var overlayProgram = document.getElementById("overlay-program");
@@ -74,6 +75,37 @@
     return hours + " h " + (mins < 10 ? "0" + mins : String(mins)) + " min";
   }
 
+  function formatStreamBadge(info) {
+    var parts = [];
+
+    if (!info) {
+      return "";
+    }
+    if (info.width && info.height) {
+      parts.push(info.width + "\u00d7" + info.height);
+    }
+    if (info.fps) {
+      parts.push(info.fps + " fps");
+    }
+    return parts.join(" \u00b7 ");
+  }
+
+  function updateOverlayStreamBadge(info) {
+    var label;
+
+    if (!overlayStream) {
+      return;
+    }
+    label = formatStreamBadge(info || (player.getStreamInfo ? player.getStreamInfo() : null));
+    if (label) {
+      overlayStream.textContent = label;
+      overlayStream.hidden = false;
+    } else {
+      overlayStream.textContent = "";
+      overlayStream.hidden = true;
+    }
+  }
+
   function updateChannelOverlay(channelKey) {
     var ui = uiForChannel(channelKey);
     var channel = channels[channelKey];
@@ -99,6 +131,7 @@
       ].join("");
       overlayIcon.style.setProperty("--card-accent", ui.color);
     }
+    updateOverlayStreamBadge();
     if (overlayMeta) {
       if (info.meta) {
         overlayMeta.textContent = info.meta;
@@ -217,6 +250,7 @@
       overlayIcon.innerHTML = "<span class=\"channel-fallback\">CAST</span>";
       overlayIcon.style.setProperty("--card-accent", "#1fb7a6");
     }
+    updateOverlayStreamBadge();
     if (overlayMeta) {
       overlayMeta.textContent = "";
       overlayMeta.hidden = true;
@@ -748,6 +782,11 @@
       showCastOverlay: showCastOverlay,
       setPendingOverlayChannelKey: function (key) {
         pendingOverlayChannelKey = key;
+      },
+      onStreamInfoChanged: function (info) {
+        if (channelOverlay && channelOverlay.classList.contains("is-visible")) {
+          updateOverlayStreamBadge(info);
+        }
       }
     });
 

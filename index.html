@@ -11,7 +11,7 @@
 <body>
   <main class="app-shell">
     <section class="player-stage" aria-label="Player" aria-hidden="true">
-      <video id="html5-video" class="html5-video" playsinline autoplay controls></video>
+      <video id="html5-video" class="html5-video" playsinline autoplay></video>
       <iframe id="external-frame-player" class="external-frame-player" title="External live player" allow="autoplay; fullscreen; encrypted-media; picture-in-picture"></iframe>
       <object id="avplay-object" class="avplay-object" type="application/avplayer"></object>
     </section>
@@ -22,7 +22,10 @@
         <div class="channel-overlay-copy">
           <div class="overlay-head-row">
             <h2 id="overlay-channel">Channel</h2>
-            <span id="overlay-meta" class="overlay-meta" hidden></span>
+            <div class="overlay-badges">
+              <span id="overlay-stream" class="overlay-stream" hidden></span>
+              <span id="overlay-meta" class="overlay-meta" hidden></span>
+            </div>
           </div>
           <p id="overlay-program">...</p>
           <p id="overlay-time"></p>

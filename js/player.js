@@ -38,6 +38,7 @@
   var playbackWatchdogTimer = null;
   var watchdogState = null;
   var pendingResumeTime = 0;
+  var currentStreamInfo = { width: 0, height: 0, fps: 0, manifestFps: false };
 
   var tivioApiKey = "AIzaSyB02udgMkNLADkLJ_w5YNBMR2VR1WHfusI";
   var tivioTenantId = "XEpbY0V54AE34rFO7dB2-i9m04";
@@ -61,7 +62,8 @@
     setActiveChannel: function () {},
     showChannelOverlay: function () {},
     showCastOverlay: function () {},
-    setPendingOverlayChannelKey: function () {}
+    setPendingOverlayChannelKey: function () {},
+    onStreamInfoChanged: function () {}
   };
 
   function log(message) {
@@ -210,6 +212,127 @@
     pendingResumeTime = 0;
   }
 
+  function parseFrameRateValue(raw) {
+    var text;
+    var parts;
+    var num;
+    var den;
+    var val;
+
+    if (typeof raw === "number") {
+      val = raw;
+    } else if (typeof raw === "string") {
+      text = raw.trim();
+      if (!text) {
+        return 0;
+      }
+      if (text.indexOf("/") > -1) {
+        parts = text.split("/");
+        num = parseFloat(parts[0]);
+        den = parseFloat(parts[1]);
+        val = (isFinite(num) && isFinite(den) && den > 0) ? (num / den) : 0;
+      } else {
+        val = parseFloat(text);
+      }
+    } else {
+      return 0;
+    }
+
+    if (!isFinite(val) || val < 10 || val > 240) {
+      return 0;
+    }
+
+    return Math.round(val);
+  }
+
+  function snapMeasuredFps(rawFps) {
+    var standards = [24, 25, 30, 50, 60];
+    var i;
+
+    if (!isFinite(rawFps) || rawFps < 10 || rawFps > 240) {
+      return 0;
+    }
+    for (i = 0; i < standards.length; i += 1) {
+      if (Math.abs(rawFps - standards[i]) <= 1.6) {
+        return standards[i];
+      }
+    }
+    return Math.round(rawFps);
+  }
+
+  function getDecodedFrameCount() {
+    var quality;
+
+    try {
+      if (html5Video.getVideoPlaybackQuality) {
+        quality = html5Video.getVideoPlaybackQuality();
+        if (quality && typeof quality.totalVideoFrames === "number") {
+          return quality.totalVideoFrames;
+        }
+      }
+    } catch (error) {}
+
+    if (typeof html5Video.webkitDecodedFrameCount === "number") {
+      return html5Video.webkitDecodedFrameCount;
+    }
+    return 0;
+  }
+
+  function getStreamInfo() {
+    return {
+      width: currentStreamInfo.width,
+      height: currentStreamInfo.height,
+      fps: currentStreamInfo.fps
+    };
+  }
+
+  function resetStreamInfo() {
+    if (currentStreamInfo.width || currentStreamInfo.height || currentStreamInfo.fps) {
+      currentStreamInfo = { width: 0, height: 0, fps: 0, manifestFps: false };
+      hooks.onStreamInfoChanged(getStreamInfo());
+    } else {
+      currentStreamInfo = { width: 0, height: 0, fps: 0, manifestFps: false };
+    }
+  }
+
+  function updateStreamInfo(width, height, fps, fromManifest) {
+    var nextWidth = (typeof width === "number" && width > 0) ? Math.round(width) : currentStreamInfo.width;
+    var nextHeight = (typeof height === "number" && height > 0) ? Math.round(height) : currentStreamInfo.height;
+    var nextFps = currentStreamInfo.fps;
+    var nextManifestFps = currentStreamInfo.manifestFps;
+    var parsedFps = parseFrameRateValue(fps);
+
+    if (parsedFps > 0 && (fromManifest || !currentStreamInfo.manifestFps)) {
+      nextFps = parsedFps;
+      if (fromManifest) {
+        nextManifestFps = true;
+      }
+    }
+
+    if (nextWidth === currentStreamInfo.width &&
+        nextHeight === currentStreamInfo.height &&
+        nextFps === currentStreamInfo.fps &&
+        nextManifestFps === currentStreamInfo.manifestFps) {
+      return;
+    }
+
+    currentStreamInfo = {
+      width: nextWidth,
+      height: nextHeight,
+      fps: nextFps,
+      manifestFps: nextManifestFps
+    };
+    hooks.onStreamInfoChanged(getStreamInfo());
+  }
+
+  function updateHtml5StreamDimensions() {
+    var w = html5Video.videoWidth || 0;
+    var h = html5Video.videoHeight || 0;
+    if (w > 0 && h > 0) {
+      updateStreamInfo(w, h, 0, false);
+    }
+  }
+
   function nudgeHtml5BufferGap() {
     var buffered;
     var t;
@@ -284,6 +407,7 @@
       kind: kind,
       requestId: requestId,
       lastTime: -1,
+      lastFrames: -1,
       stallTicks: 0,
       healthyTicks: 0,
       bufferingSince: 0
@@ -294,6 +418,9 @@
       var t;
       var dur;
       var isVod;
+      var frames;
+      var dt;
+      var df;
       var avState;
       var now;
 
@@ -304,6 +431,7 @@
       if (userPaused) {
         st.stallTicks = 0;
         st.bufferingSince = 0;
+        st.lastFrames = -1;
         return;
       }
 
@@ -319,12 +447,20 @@
             // Ignore autoplay promise rejection during stall nudge.
           }
         }
+        updateHtml5StreamDimensions();
         t = html5Video.currentTime || 0;
         dur = html5Video.duration;
         isVod = isFinite(dur) && dur > 60;
+        frames = getDecodedFrameCount();
 
         if (st.lastTime >= 0 && Math.abs(t - st.lastTime) >= 0.05) {
+          dt = t - st.lastTime;
+          if (!currentStreamInfo.manifestFps && st.lastFrames >= 0 && frames > st.lastFrames && dt >= 1.5 && dt <= 6.0) {
+            df = frames - st.lastFrames;
+            updateStreamInfo(0, 0, snapMeasuredFps(df / dt), false);
+          }
           st.lastTime = t;
+          st.lastFrames = frames;
           st.stallTicks = 0;
           st.healthyTicks += 1;
           if (st.healthyTicks >= 15) {
@@ -335,6 +471,7 @@
 
         if (st.lastTime < 0) {
           st.lastTime = t;
+          st.lastFrames = frames;
           if (t === 0 && html5Video.readyState < 2) {
             return;
           }
@@ -489,6 +626,7 @@
     currentCastItem = null;
     clearPlaybackWatchdog();
     resetRecoveryState();
+    resetStreamInfo();
     if (youtubeResolverCleanup) {
       youtubeResolverCleanup();
     }
@@ -502,6 +640,7 @@
     }
     html5Video.oncanplay = null;
     html5Video.onloadedmetadata = null;
+    html5Video.onresize = null;
     html5Video.onplaying = null;
     html5Video.onwaiting = null;
     html5Video.onerror = null;
@@ -667,6 +806,11 @@
     }, delay));
   }
 
+  function matchExtraInfoValue(text, key) {
+    var match = new RegExp("\"?" + key + "\"?\\s*[:=]\\s*\"?([0-9]+(?:\\.[0-9]+)?(?:\\s*\\/\\s*[0-9]+)?)", "i").exec(text || "");
+    return match ? match[1] : "";
+  }
+
   function matchExtraInfoNumber(text, key) {
     var match = new RegExp("\"?" + key + "\"?\\s*[:=]\\s*\"?([0-9]+)", "i").exec(text || "");
     return match ? match[1] : "";
@@ -682,6 +826,8 @@
     var extra;
     var width;
     var height;
+    var fpsRaw;
+    var fpsNum;
     var bitrate;
     var bitrateLabel;
     var signature;
@@ -710,11 +856,20 @@
       extra = String(video.extra_info || video.extraInfo || "");
       width = usableInfoNumber(matchExtraInfoNumber(extra, "Width") || matchExtraInfoNumber(extra, "width"));
       height = usableInfoNumber(matchExtraInfoNumber(extra, "Height") || matchExtraInfoNumber(extra, "height"));
+      fpsRaw = matchExtraInfoValue(extra, "Fps") || matchExtraInfoValue(extra, "fps") ||
+        matchExtraInfoValue(extra, "Frame_rate") || matchExtraInfoValue(extra, "frame_rate") ||
+        matchExtraInfoValue(extra, "framerate") || matchExtraInfoValue(extra, "FrameRate");
+      fpsNum = parseFrameRateValue(fpsRaw);
+      if (width && height) {
+        updateStreamInfo(parseInt(width, 10), parseInt(height, 10), fpsNum, fpsNum > 0);
+      } else if (fpsNum > 0) {
+        updateStreamInfo(0, 0, fpsNum, true);
+      }
       bitrate = usableInfoNumber(matchExtraInfoNumber(extra, "Bit_rate") || matchExtraInfoNumber(extra, "bit_rate") || matchExtraInfoNumber(extra, "bitrate"));
       bitrateLabel = bitrate ? "stream-info bitrate " : "event bitrate ";
       bitrate = bitrate || avplayLastBitrate;
       if (width || height || bitrate) {
-        signature = [width, height, bitrate].join("|");
+        signature = [width, height, fpsNum || "", bitrate].join("|");
         if (!force && signature === avplayLastInfoSignature) {
           return;
         }
@@ -722,6 +877,7 @@
         log(
           "AVPlay info " + reason + ": " +
             (width && height ? width + "x" + height : "resolution ?") +
+            (fpsNum ? " " + fpsNum + "fps" : "") +
             (bitrate ? ", " + bitrateLabel + bitrate : "")
         );
         avplayInfoLogged = true;
@@ -764,6 +920,7 @@
       setPlaybackUi(true);
       log("AVPlay started: " + reason);
       startPlaybackWatchdog("avplay", typeof requestId === "number" ? requestId : playbackRequestId);
+      scheduleAvplayInfoProbe("early", 1200);
       scheduleAvplayInfoProbe("after start", 5000);
       scheduleAvplayInfoProbe("settled", 15000);
       return true;
@@ -894,10 +1051,16 @@
       if (requestId !== playbackRequestId) {
         return;
       }
+      updateHtml5StreamDimensions();
       if (resumeAt > 0 && isFinite(html5Video.duration) && html5Video.duration > resumeAt + 5) {
         try {
           html5Video.currentTime = resumeAt;
         } catch (seekErr) {}
+      }
+    };
+    html5Video.onresize = function () {
+      if (requestId === playbackRequestId) {
+        updateHtml5StreamDimensions();
       }
     };
     html5Video.onerror = function () {
@@ -1003,6 +1166,7 @@
     closeExternalFramePlayer();
     html5Video.oncanplay = null;
     html5Video.onloadedmetadata = null;
+    html5Video.onresize = null;
     html5Video.onplaying = null;
     html5Video.onwaiting = null;
     html5Video.onerror = null;
@@ -1020,12 +1184,20 @@
     }
 
     html5Video.oncanplay = function () {
+      updateHtml5StreamDimensions();
       if (!mediaLog.canplay) {
         mediaLog.canplay = true;
         log("HTML5 can play");
       }
     };
+    html5Video.onloadedmetadata = function () {
+      updateHtml5StreamDimensions();
+    };
+    html5Video.onresize = function () {
+      updateHtml5StreamDimensions();
+    };
     html5Video.onplaying = function () {
+      updateHtml5StreamDimensions();
       if (!mediaLog.playing) {
         mediaLog.playing = true;
         log("HTML5 playing");
@@ -1146,11 +1318,26 @@
       var levelIndex = data && typeof data.level === "number" ? data.level : -1;
       var levelInfo = levelIndex > -1 && player.levels ? player.levels[levelIndex] : null;
       var levelLabel = levelIndex > -1 ? String(levelIndex) : "?";
+      var levelFps = levelInfo && ((levelInfo.attrs && levelInfo.attrs["FRAME-RATE"]) || levelInfo.frameRate || 0);
 
       if (hlsPlayer === player) {
+        if (levelInfo && (levelInfo.width || levelInfo.height || levelFps)) {
+          updateStreamInfo(levelInfo.width || 0, levelInfo.height || 0, levelFps, !!levelFps);
+        }
         logHlsOnce("level", "HLS.js level loaded: " + levelLabel + (levelInfo && levelInfo.height ? " " + levelInfo.height + "p" : ""));
       }
     });
+
+    if (Events.LEVEL_SWITCHED) {
+      player.on(Events.LEVEL_SWITCHED, function (event, data) {
+        var idx = data && typeof data.level === "number" ? data.level : -1;
+        var info = idx > -1 && player.levels ? player.levels[idx] : null;
+        var fps = info && ((info.attrs && info.attrs["FRAME-RATE"]) || info.frameRate || 0);
+        if (hlsPlayer === player && info) {
+          updateStreamInfo(info.width || 0, info.height || 0, fps, !!fps);
+        }
+      });
+    }
 
     player.on(Events.FRAG_LOADED, function () {
       if (hlsPlayer === player) {
@@ -1305,6 +1492,7 @@
     closeExternalFramePlayer();
     html5Video.oncanplay = null;
     html5Video.onloadedmetadata = null;
+    html5Video.onresize = null;
     html5Video.onplaying = null;
     html5Video.onwaiting = null;
     html5Video.onerror = null;
@@ -1367,7 +1555,18 @@
 
     html5Video.onplaying = function () {
       if (dashPlayer === player) {
+        updateHtml5StreamDimensions();
         logDashOnce("playing", "DASH.js HTML5 playing");
+      }
+    };
+    html5Video.onloadedmetadata = function () {
+      if (dashPlayer === player) {
+        updateHtml5StreamDimensions();
+      }
+    };
+    html5Video.onresize = function () {
+      if (dashPlayer === player) {
+        updateHtml5StreamDimensions();
       }
     };
     html5Video.onwaiting = function () {
@@ -1419,6 +1618,9 @@
         info = qualityIndex > -1 ? player.getBitrateInfoListFor("video")[qualityIndex] : null;
       } catch (error) {
         info = null;
+      }
+      if (info && (info.width || info.height)) {
+        updateStreamInfo(info.width || 0, info.height || 0, info.frameRate || 0, !!info.frameRate);
       }
       log("DASH.js quality: " + (qualityIndex > -1 ? qualityIndex : "?") + describeDashQuality(info));
     });
@@ -1956,6 +2158,10 @@
 
     if (streamUrl) {
       if (status && status.variantResolution) {
+        var resParts = String(status.variantResolution).split("x");
+        if (resParts.length === 2) {
+          updateStreamInfo(parseInt(resParts[0], 10), parseInt(resParts[1], 10), status.variantFrameRate || 0, !!status.variantFrameRate);
+        }
         details = ": " + status.variantResolution;
         if (status.variantFrameRate) {
           details += " " + status.variantFrameRate + "fps";
@@ -2610,6 +2816,7 @@
     } else if (keepPlayerVisible) {
       clearPlaybackWatchdog();
       resetRecoveryState();
+      resetStreamInfo();
       playbackRequestId += 1;
       requestId = playbackRequestId;
       activeRecoveryContext = { kind: "channel", channelKey: channelKey };
@@ -2769,6 +2976,7 @@
     },
     getCurrentCastItem: function () {
       return currentCastItem;
-    }
+    },
+    getStreamInfo: getStreamInfo
   };
 }());

@@ -552,3 +552,70 @@ Checked on 2026-12-29 from Slovakia:
     SVG icons plus Open-Meteo `is_day` sun/moon support.
   - Batched all 10 World Weather cities into a single Open-Meteo request and
     added startup retries for Bratislava weather.
+
+## January 2027 Streaming Stability & Overlay Diagnostics
+
+Hardened both the Samsung TV player and the macOS Safari Cast relay to prevent
+mid-stream freezes and improve playback visibility:
+
+- **Removed native `<video controls>` startup bar (`index.html`):**
+  `<video id="html5-video">` previously carried the HTML `controls` attribute,
+  causing Chromium 63 to flash its built-in scrubber bar at the bottom of the
+  screen before `HLS.js` / `DASH.js` streams began rendering. Removing
+  `controls` eliminates the startup flash while keeping full remote-control
+  playback (`Play/Pause`, `Stop`, `OK`, `Back`).
+- **Mid-stream stall watchdog & auto-recovery (`js/player.js`):**
+  - Polls every 3 seconds whenever playback is active and not paused by the
+    user.
+  - On HTML5 / MSE (`HLS.js`, `DASH.js`, native `<video>`): at 6s frozen,
+    jumps small Chromium 63 MSE buffer gaps (`buffered` range within 5s) or
+    nudges `startLoad()` / `play()`; at 9s, calls `HLS.js`
+    `recoverMediaError()`; at 12s, automatically reconnects with exponential
+    backoff (`1.5s` to `10s`, capped at 5 consecutive attempts, resetting after
+    45s of healthy playback). For seekable VOD cast streams (`duration > 60s`),
+    recovery resumes ~2 seconds before the stall timestamp instead of
+    restarting from `0:00`.
+  - On `AVPlay`: detects stuck buffering or frozen `getCurrentTime()` for 15s,
+    as well as unexpected mid-stream `onerror` drops after playback has already
+    started, and triggers the same automatic reconnect path (re-resolving fresh
+    tokens for JOJ, Markíza, STVR, CT, and YouTube).
+- **Healthier `HLS.js` & `DASH.js` buffers + retries (`js/player.js`):**
+  - Raised `HLS.js` buffer settings (`liveSyncDurationCount: 3`,
+    `liveMaxLatencyDurationCount: 10`, `maxBufferLength: 30`,
+    `maxMaxBufferLength: 60`, `maxBufferHole: 0.8`, `nudgeOffset: 0.25`,
+    `nudgeMaxRetry: 8`) and manifest/level/fragment retries (`6` to `8`).
+  - Added fatal `NETWORK_ERROR` retry (`startLoad()` up to 3x) and 2-stage
+    `MEDIA_ERROR` recovery (including `swapAudioCodec()`).
+  - For Safari-cast HLS streams, `HLS.js` starts at the top quality level
+    (`startLevel` / `nextLoadLevel`) while leaving adaptive bitrate (ABR)
+    enabled so it can step down temporarily instead of freezing during upstream
+    slowdowns. Built-in TV channels keep their verified top-level lock.
+  - Raised `DASH.js` `stableBufferTime` (`16s`), `bufferTimeAtTopQuality`
+    (`24s`), and segment retry counts (`MPD: 4`, `MediaSegment: 6`,
+    `InitializationSegment: 4`), and wired fatal `DASH.js` errors into
+    automatic recovery.
+- **Streaming Mac Safari Cast relay (`safari-extension/src/CastBridgeServer.swift`):**
+  - Switched `ProcessInfo.beginActivity` from
+    `.userInitiatedAllowingIdleSystemSleep` to `.userInitiated` so macOS does
+    not enter idle sleep mid-stream while relaying to the TV (still releases
+    the assertion and exits to `0 MB` once playback stops).
+  - Replaced full-body `URLSession.dataTask` buffering (which capped downloads
+    at 30 seconds and held entire files in memory) with a streaming
+    `URLSessionDataDelegate` proxy with 2 MB in-flight backpressure and a
+    4-hour resource timeout, allowing long direct `.mp4` videos and HLS
+    segments to stream immediately with low memory usage.
+  - Added up to 2 transparent upstream retries (350ms / 800ms backoff) on
+    transient network errors, timeouts, and HTTP `408`/`429`/`502`/`503`/`504`
+    before headers are sent to the TV, plus immediate upstream cancellation
+    when the TV closes a socket.
+  - Wired a `playing=1` / `playing=0` heartbeat from `js/app.js`'s
+    `/api/tv/poll` loop and raised the active relay idle window to 5 minutes so
+    pausing a cast stream on the TV never drops the Mac relay, while pressing
+    `Back` on the TV stops the relay cleanly within 15 seconds.
+- **Live resolution & framerate overlay badge (`js/player.js`, `js/app.js`):**
+  - Tracks live video dimensions and frame rate across `AVPlay`
+    (`getCurrentStreamInfo()`), `HLS.js` (level attributes + `<video>`
+    dimensions), `DASH.js` (bitrate info + `<video>` dimensions), and
+    HTML5 `<video>` (measuring `totalVideoFrames` / `webkitDecodedFrameCount`
+    per media-time delta when manifests omit `FRAME-RATE`), updating the
+    overlay pill live (`WIDTH×HEIGHT · XX fps`).

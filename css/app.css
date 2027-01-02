@@ -229,9 +229,33 @@ textarea {
   letter-spacing: -0.01em;
 }
 
+.overlay-badges {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+  margin-left: 18px;
+}
+
+.overlay-badges > * + * {
+  margin-left: 10px;
+}
+
+.overlay-stream {
+  flex: 0 0 auto;
+  padding: 5px 12px;
+  border: 1px solid rgba(34, 199, 184, 0.28);
+  border-radius: 999px;
+  background: rgba(34, 199, 184, 0.12);
+  color: #9ff0e7;
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .overlay-meta {
   flex: 0 1 auto;
-  margin-left: 18px;
   padding: 5px 12px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.11);
@@ -364,6 +388,7 @@ textarea {
   white-space: nowrap;
 }
 
+.overlay-stream[hidden],
 .overlay-meta[hidden],
 .overlay-progress[hidden],
 .overlay-desc[hidden],

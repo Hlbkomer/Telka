@@ -25,7 +25,9 @@ The provider/source line was removed to keep cards cleaner and shorter.
 When a channel starts, changes during playback, or the user presses `OK/Enter`
 while watching, Telka briefly shows:
 
-- a bottom-left info card with channel logo, channel name, genre/year metadata
+- a bottom-left info card with channel logo, channel name, live stream
+  resolution and framerate badge (`WIDTH×HEIGHT · XX fps`, updated live across
+  `AVPlay`, `HLS.js`, `DASH.js`, and cast streams), genre/year metadata
   (when available), current programme title, time range with an hourglass icon
   and remaining duration (`XX min` / `X h XX min`), progress bar, plot
   description (up to 3 lines on channel start/switch, expanding to up to 20

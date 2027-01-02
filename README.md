@@ -102,11 +102,12 @@ flowchart LR
     OKTO, FS1, TV BA) and keeps existing programme titles visible during
     background EPG refreshes.
   - Channel-colored bottom progress bars on both home cards and the full-screen
-    `OK`-toggled overlay (genre/year badge, hourglass remaining duration, 3-line
-    description on channel switch expanding to 20 lines on `OK`, `⏭` Up Next
-    footer, and floating clock), plus a clean Bratislava and 2-line World
-    Weather sidebar with dual-line flags, multi-color inline SVG day/night
-    weather icons, and a single batched Open-Meteo request.
+    `OK`-toggled overlay (live resolution & framerate badge, genre/year badge,
+    hourglass remaining duration, 3-line description on channel switch
+    expanding to 20 lines on `OK`, `⏭` Up Next footer, and floating clock),
+    plus a unified borderless Bratislava and 2-line World Weather sidebar with
+    dual-line flags, multi-color inline SVG day/night weather icons, and a
+    single batched Open-Meteo request.
   - Strict ES5 + Chromium 63 CSS compatibility verified by `npm run check`.
 
 ## Device & Platform Compatibility
